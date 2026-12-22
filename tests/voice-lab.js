@@ -21,7 +21,7 @@ const URL_ = require('url').pathToFileURL(path.join(__dirname, '..', 'labs', 'vo
   });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('dialog: ' + d.message()); d.dismiss(); }); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto(URL_);
-  await p.fill('#key', 'test-key'); await p.click('#call'); await p.waitForTimeout(600);
+  await p.fill('#key', 'test-key'); await p.selectOption('#level', 'preA1'); await p.click('#call'); await p.waitForTimeout(600);
   const setup = await p.evaluate(() => window.__sent[0].setup);
   const greet = await p.textContent('#capLena');
   await p.click('#mic'); await p.waitForTimeout(500);
@@ -30,6 +30,8 @@ const URL_ = require('url').pathToFileURL(path.join(__dirname, '..', 'labs', 'vo
   await p.click('#mic'); await p.waitForTimeout(600);
   const you = await p.textContent('#capYou'), mood = await p.textContent('#mood'), stats = await p.textContent('#stats');
   const sent = await p.evaluate(() => window.__sent.map(m => Object.keys(m.realtimeInput || m)[0]));
+  const words = await p.evaluate(() => JSON.parse(localStorage.getItem('voicetest:words') || '{}'));
+  const wordsShown = await p.textContent('#words');
   await p.screenshot({ path: path.join(__dirname, '.build', 'shots', 'voice-lab.png') });
   await p.click('#call'); await p.waitForTimeout(200);
   const checks = [
@@ -39,6 +41,9 @@ const URL_ = require('url').pathToFileURL(path.join(__dirname, '..', 'labs', 'vo
     ['Send → activityStart … activityEnd, your line + Lena reply shown', sent.includes('activityStart') && sent.includes('activityEnd') && /Mir geht es gut/.test(you)],
     ['Mood tool answered and shown', /amused/.test(mood) && sent.includes('toolResponse')],
     ['Stats count turns and latency', /turns 2/.test(stats) && /median \d/.test(stats)],
+    ['Pre-A1 level gives the complete-beginner instructions', /COMPLETE BEGINNER/.test(setup.systemInstruction.parts[0].text)],
+    ['Your words: "Mir geht es gut" counted by base form (geht → gehen), Lena\'s words counted apart', words.gut && words.gut.n === 1 && words.gehen && words.gehen.n === 1 && words.mir && words.wie && words.wie.n === 0 && words.wie.h >= 1],
+    ['Your words list shows the counts', /gehen/.test(wordsShown) && /1×/.test(wordsShown)],
     ['No JS errors', !errs.length],
   ];
   for (const [n, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + n);
