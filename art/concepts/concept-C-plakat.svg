@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <title>Concept C — Plakat: a Bauhaus poster come alive; two-tone face, triangles, big flat colour fields</title>
+  <rect width="400" height="500" fill="#0F1013"/>
+  <!-- poster blocks behind -->
+  <rect x="0" y="0" width="400" height="230" fill="#1A1C22"/>
+  <circle cx="320" cy="90" r="60" fill="#F2B705"/>
+  <rect x="0" y="230" width="140" height="270" fill="#D52B1E"/>
+  <!-- body: triangle jacket -->
+  <path d="M60 500 L200 330 L340 500 Z" fill="#2A2C33"/>
+  <path d="M170 360 L200 330 L230 360 L200 420 Z" fill="#D52B1E"/>
+  <!-- head: circle split in two tones -->
+  <circle cx="200" cy="225" r="95" fill="#E5B08C"/>
+  <path d="M200 130 A95 95 0 0 1 200 320 Z" fill="#C78C68"/>
+  <!-- hair: quarter-circle block -->
+  <path d="M105 225 A95 95 0 0 1 200 130 L295 130 L295 175 L200 175 L145 212 L105 255 Z" fill="#141010"/>
+  <!-- earring: gold ring -->
+  <circle cx="290" cy="270" r="14" fill="none" stroke="#F2B705" stroke-width="7"/>
+  <!-- eyes: semicircles -->
+  <path d="M155 232 A14 14 0 0 1 183 232 Z" fill="#0F1013"/>
+  <path d="M220 232 A14 14 0 0 1 248 232 Z" fill="#0F1013"/>
+  <!-- nose: triangle -->
+  <path d="M200 238 L212 268 L196 268 Z" fill="#A9714F"/>
+  <!-- mouth: red semicircle -->
+  <path d="M180 285 A22 22 0 0 0 224 285 Z" fill="#D52B1E"/>
+  <!-- type mark -->
+  <text x="20" y="480" font-family="Jost, Futura, sans-serif" font-weight="700" font-size="28" fill="#0F1013">LENA</text>
+</svg>

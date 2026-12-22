@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1013">
+<title>Lena voice test (Gemini Live)</title>
+<style>
+  :root { --bg:#0F1013; --fg:#EDEAE3; --dim:#8A8780; --gold:#E9B949; --red:#E5484D; --line:#2A2B30; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:16px 16px 120px; }
+  h1 { font-size:20px; margin:4px 0 2px; } .sub { color:var(--dim); font-size:13px; margin:0 0 14px; }
+  details { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:12px; }
+  summary { cursor:pointer; font-weight:600; }
+  label { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
+  input, select, textarea { width:100%; background:#17181C; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; }
+  textarea { min-height:110px; font-size:13px; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .chk { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; color:var(--fg); } .chk input { width:auto; }
+  #stage { position:relative; height:46vh; min-height:280px; border-radius:16px; background:radial-gradient(circle at 50% 40%, #23242B, #0B0C0F 70%); overflow:hidden; border:1px solid var(--line); }
+  #status { position:absolute; top:12px; left:14px; font-size:13px; color:var(--dim); }
+  #timer { position:absolute; top:12px; right:14px; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  #orb { position:absolute; left:50%; top:42%; width:110px; height:110px; margin:-55px 0 0 -55px; border-radius:50%; background:#D52B1E; transition:transform .08s linear, background .3s; }
+  #orb.listening { background:#3A3B42; box-shadow:0 0 0 4px var(--gold); }
+  #orb.thinking { animation:pulse 1.2s ease-in-out infinite; background:#5A3A1E; }
+  @keyframes pulse { 50% { transform:scale(.9); opacity:.7; } }
+  #mood { position:absolute; left:0; right:0; top:calc(42% + 66px); text-align:center; font-size:13px; color:var(--gold); }
+  #caps { position:absolute; left:0; right:0; bottom:0; padding:40px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
+  .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
+  #controls { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:rgba(15,16,19,.96); border-top:1px solid var(--line); }
+  button { font:inherit; border:0; border-radius:999px; padding:12px 18px; background:#26272D; color:var(--fg); cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  #mic { width:76px; height:76px; padding:0; font-size:13px; font-weight:700; background:#26272D; border:3px solid #3A3B42; }
+  #mic.on { border-color:var(--gold); background:#3A2F12; transform:scale(calc(1 + var(--lvl, 0) * .25)); }
+  #call { background:#1F7A3A; } #call.end { background:var(--red); }
+  #stats { margin-top:14px; font-size:13px; color:var(--dim); white-space:pre-wrap; font-variant-numeric:tabular-nums; }
+  #log { margin-top:10px; font:11px/1.35 ui-monospace, Consolas, monospace; color:#9B988F; max-height:240px; overflow:auto; white-space:pre-wrap; border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .note { font-size:12px; color:var(--dim); margin-top:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lena voice test</h1>
+  <p class="sub">Phase 1 of the video call plan: talk to Gemini Live, no animation. Is it quick and natural enough?</p>
+
+  <details id="setupBox">
+    <summary>Setup</summary>
+    <label for="key">Gemini API key</label>
+    <input id="key" type="password" autocomplete="off" placeholder="Uses Lena's key on this phone if found">
+    <div class="note" id="keyNote"></div>
+    <div class="row">
+      <div><label for="model">Model</label>
+        <select id="model">
+          <option value="gemini-live-1">gemini-live-1 (GA, recommended)</option>
+          <option value="gemini-4-live">gemini-4-live</option>
+          <option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview (legacy)</option>
+        </select></div>
+      <div><label for="voice">Voice</label>
+        <select id="voice"><option>Kore</option><option>Aoede</option><option>Leda</option><option>Zephyr</option><option>Callirrhoe</option><option>Despina</option><option>Puck</option><option>Charon</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="level">Learner level</label>
+        <select id="level"><option value="A1">A1 beginner</option><option value="A2" selected>A2 elementary</option><option value="B1">B1 intermediate</option></select></div>
+      <div><label for="turns">Turn-taking</label>
+        <select id="turns"><option value="tap">Tap to send (plan default)</option><option value="auto">Hands-free (Gemini detects pauses)</option></select></div>
+    </div>
+    <label class="chk"><input id="moodTool" type="checkbox" checked> Test the mood tool call (Lena reports her mood each turn)</label>
+    <label for="sys">Lena's instructions</label>
+    <textarea id="sys"></textarea>
+  </details>
+
+  <div id="stage">
+    <div id="status">Not connected</div><div id="timer">0:00</div>
+    <div id="orb"></div><div id="mood"></div>
+    <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div></div>
+  </div>
+
+  <div id="stats"></div>
+  <details><summary>Event log</summary><div id="log"></div></details>
+  <p class="note">Results stay on this phone. Each call uses the key's Live quota. Copy the summary below the stats into the chat with Claude after a few calls.</p>
+  <button id="copy" style="margin-top:6px">Copy results</button>
+</main>
+
+<div id="controls">
+  <button id="call">Call Lena</button>
+  <button id="mic" disabled>Talk</button>
+  <button id="say" disabled title="Send a typed line">Type</button>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const WS_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
+const MOODS = ["neutral", "amused", "impressed", "puzzled", "sympathetic", "surprised"];
+const PRICE = { inPerMin: 0.005, outPerMin: 0.018 }; // paid tier, per the plan / pricing page
+
+const DEFAULT_SYS = level => `You are Lena, a German conversation partner in a video call with a learner at level ${level}.
+You are in your late twenties, from Leipzig, and work nights on a sleeper train. Curious, warm, dry humour; you tease gently and never sneer.
+Speak German only, at ${level} level: short sentences (one or two per turn), everyday words, natural spoken style. Speak a little slower and clearer than with a native speaker.
+If the learner speaks English or mixes English in, answer in German and casually give the German for what they said in English.
+If the learner makes a mistake, do not lecture: just use the correct form naturally in your reply.
+Ask one simple follow-up question each turn so the conversation keeps going. Learners pause to think; never rush them.
+Start the call by greeting the learner briefly, as if you just picked up a video call on the train.`;
+
+// ---------- settings ----------
+function lenaKey(){ try { const v = localStorage.getItem("lena:key"); return v ? JSON.parse(v) : ""; } catch { return ""; } }
+const saved = JSON.parse(localStorage.getItem("voicetest:cfg") || "{}");
+$("key").value = saved.key || "";
+$("keyNote").textContent = !saved.key && lenaKey() ? "Found Lena's key on this phone; it will be used." : "";
+for (const k of ["model", "voice", "level", "turns"]) if (saved[k]) $(k).value = saved[k];
+$("moodTool").checked = saved.moodTool !== false;
+$("sys").value = saved.sys || DEFAULT_SYS($("level").value);
+$("level").onchange = () => { if (!saved.sys || saved.sys === DEFAULT_SYS(saved.level || "A2")) $("sys").value = DEFAULT_SYS($("level").value); };
+function saveCfg(){ Object.assign(saved, { key: $("key").value.trim(), model: $("model").value, voice: $("voice").value, level: $("level").value, turns: $("turns").value, moodTool: $("moodTool").checked, sys: $("sys").value }); localStorage.setItem("voicetest:cfg", JSON.stringify(saved)); }
+if (!(saved.key || lenaKey())) $("setupBox").open = true;
+
+// ---------- log + stats ----------
+const t0 = performance.now();
+function log(...a){ const el = $("log"); el.textContent += ((performance.now() - t0) / 1000).toFixed(2).padStart(7) + "  " + a.join(" ") + "\n"; el.scrollTop = el.scrollHeight; }
+const S = { calls: 0, turns: [], tool: { asked: 0, got: 0 }, inSec: 0, outSec: 0, usage: null, errors: [] };
+let turn = null; // { sentAt, firstAudioAt, firstTextAt }
+function median(a){ if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }
+function renderStats(){
+  const lat = S.turns.map(t => t.latency).filter(x => x != null);
+  const cost = S.inSec / 60 * PRICE.inPerMin + S.outSec / 60 * PRICE.outPerMin;
+  $("stats").textContent =
+    `Model ${$("model").value} · voice ${$("voice").value} · ${$("turns").value === "tap" ? "tap to send" : "hands-free"}\n` +
+    `Calls ${S.calls} · turns ${S.turns.length}\n` +
+    `Reply starts after you finish: median ${lat.length ? (median(lat) / 1000).toFixed(2) + " s" : "–"}, worst ${lat.length ? (Math.max(...lat) / 1000).toFixed(2) + " s" : "–"}\n` +
+    `Audio: you ${S.inSec.toFixed(0)} s, Lena ${S.outSec.toFixed(0)} s → about $${cost.toFixed(3)} on the paid tier\n` +
+    ($("moodTool").checked ? `Mood tool: ${S.tool.got} reports in ${S.tool.asked} Lena turns\n` : "") +
+    (S.usage ? `Tokens (last report): ${S.usage.totalTokenCount || "?"} total\n` : "") +
+    (S.errors.length ? `Errors: ${S.errors.slice(-3).join(" | ")}` : "");
+}
+
+// ---------- audio out (24 kHz PCM16) ----------
+let ac = null, playHead = 0, playing = [], outAnalyser = null;
+function ensureAudio(){
+  if (ac) return ac;
+  ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+  outAnalyser = ac.createAnalyser(); outAnalyser.fftSize = 512; outAnalyser.connect(ac.destination);
+  return ac;
+}
+function b64ToBytes(b64){ const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function playPcm(b64, rate){
+  const bytes = b64ToBytes(b64), n = bytes.length >> 1, dv = new DataView(bytes.buffer);
+  const buf = ac.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+  const src = ac.createBufferSource(); src.buffer = buf; src.connect(outAnalyser);
+  const at = Math.max(ac.currentTime + 0.03, playHead); src.start(at); playHead = at + buf.duration;
+  S.outSec += buf.duration; playing.push(src); src.onended = () => { playing = playing.filter(x => x !== src); if (!playing.length && state === "speaking") setState("waiting"); };
+}
+function stopPlayback(){ for (const s of playing) try { s.stop(); } catch {} playing = []; playHead = 0; }
+
+// ---------- audio in (mic → 16 kHz PCM16) ----------
+let mic = null, micNode = null, micSrc = null, micAnalyser = null, sending = false;
+const WORKLET = `class Down extends AudioWorkletProcessor {
+  constructor(){ super(); this.ratio = sampleRate / 16000; this.pos = 0; this.out = []; }
+  process(inputs){ const x = inputs[0][0]; if (!x) return true;
+    for (; this.pos < x.length; this.pos += this.ratio) { const v = Math.max(-1, Math.min(1, x[Math.floor(this.pos)])); this.out.push(v < 0 ? v * 32768 : v * 32767); }
+    this.pos -= x.length;
+    if (this.out.length >= 1600) { this.port.postMessage(Int16Array.from(this.out).buffer, []); this.out = []; } // 100 ms chunks
+    return true; } }
+registerProcessor("down16k", Down);`;
+async function startMic(){
+  if (mic) return;
+  mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  try { await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }))); }
+  catch { await ac.audioWorklet.addModule("data:text/javascript;base64," + btoa(WORKLET)); } // blob: fails on opaque origins
+  micSrc = ac.createMediaStreamSource(mic);
+  micNode = new AudioWorkletNode(ac, "down16k");
+  micAnalyser = ac.createAnalyser(); micAnalyser.fftSize = 512;
+  micSrc.connect(micAnalyser); micSrc.connect(micNode);
+  micNode.port.onmessage = e => {
+    if (!sending || !ws || ws.readyState !== 1) return;
+    const bytes = new Uint8Array(e.data); let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    ws.send(JSON.stringify({ realtimeInput: { audio: { data: btoa(s), mimeType: "audio/pcm;rate=16000" } } }));
+    S.inSec += bytes.length / 2 / 16000;
+  };
+}
+function stopMic(){ sending = false; try { micSrc && micSrc.disconnect(); micNode && micNode.disconnect(); } catch {} if (mic) mic.getTracks().forEach(t => t.stop()); mic = micNode = micSrc = micAnalyser = null; }
+function level(an){ if (!an) return 0; const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 64); }
+
+// ---------- UI state ----------
+let state = "idle";
+function setState(s){
+  state = s; const orb = $("orb");
+  orb.className = s === "listening" ? "listening" : s === "thinking" ? "thinking" : "";
+  $("status").textContent = { idle: "Not connected", ringing: "Calling…", waiting: "Lena is waiting", listening: "Listening — tap Talk again to send", thinking: "Lena is thinking…", speaking: "Lena is speaking" }[s] || s;
+  if ($("turns").value === "tap") { $("mic").classList.toggle("on", s === "listening"); $("mic").textContent = s === "listening" ? "Send" : "Talk"; }
+}
+let youLine = "", lenaLine = "";
+function showCaps(){ $("capYou").innerHTML = youLine ? '<span class="who">You</span>' + esc(youLine) : ""; $("capLena").innerHTML = lenaLine ? '<span class="who">Lena</span>' + esc(lenaLine) : ""; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+(function anim(){ const lv = state === "listening" ? level(micAnalyser) : state === "speaking" ? level(outAnalyser) : 0;
+  $("mic").style.setProperty("--lvl", lv.toFixed(2)); if (state === "speaking" || state === "listening") $("orb").style.transform = `scale(${1 + lv * .35})`; else if (state !== "thinking") $("orb").style.transform = "";
+  requestAnimationFrame(anim); })();
+let callStart = 0; setInterval(() => { if (!callStart) return; const s = Math.floor((Date.now() - callStart) / 1000); $("timer").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 500);
+
+// ---------- Live session ----------
+let ws = null, resumeHandle = null, newTurnText = true, lenaTurnHasMood = false;
+function setupMsg(){
+  const tap = $("turns").value === "tap";
+  const setup = {
+    model: "models/" + $("model").value,
+    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } }, languageCode: "de-DE" } },
+    systemInstruction: { parts: [{ text: $("sys").value + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said. Never mention the tool." : "") }] },
+    inputAudioTranscription: {}, outputAudioTranscription: {},
+    contextWindowCompression: { slidingWindow: {} },
+    sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
+  };
+  if (tap) setup.realtimeInputConfig = { automaticActivityDetection: { disabled: true } };
+  else setup.realtimeInputConfig = { automaticActivityDetection: { silenceDurationMs: 1200 } };
+  if ($("moodTool").checked) setup.tools = [{ functionDeclarations: [{ name: "set_mood", description: "Set Lena's facial expression for this reply.", parameters: { type: "OBJECT", properties: { mood: { type: "STRING", enum: MOODS } }, required: ["mood"] } }] }];
+  return { setup };
+}
+async function startCall(){
+  saveCfg();
+  const key = saved.key || lenaKey();
+  if (!key) { $("setupBox").open = true; $("key").focus(); return alert("Add a Gemini API key first."); }
+  ensureAudio(); await ac.resume();
+  try { await startMic(); } catch (e) { S.errors.push("mic: " + e.message); renderStats(); return alert("Microphone not available: " + e.message); }
+  S.calls++; setState("ringing"); $("call").textContent = "Hang up"; $("call").classList.add("end");
+  const tConnect = performance.now();
+  ws = new WebSocket(WS_URL + encodeURIComponent(key)); ws.binaryType = "arraybuffer";
+  ws.onopen = () => { log("socket open"); ws.send(JSON.stringify(setupMsg())); };
+  ws.onclose = e => { log("socket closed", e.code, e.reason || ""); if (e.code !== 1000) S.errors.push("closed " + e.code + (e.reason ? ": " + e.reason.slice(0, 120) : "")); endCall(true); };
+  ws.onerror = () => log("socket error");
+  ws.onmessage = async ev => {
+    const txt = typeof ev.data === "string" ? ev.data : new TextDecoder().decode(ev.data);
+    let m; try { m = JSON.parse(txt); } catch { return log("non-JSON", txt.slice(0, 80)); }
+    if (m.setupComplete) {
+      log("setup complete in", Math.round(performance.now() - tConnect), "ms");
+      callStart = Date.now(); setState("thinking");
+      // ask Lena to pick up and greet (counts as the first turn)
+      turn = { sentAt: performance.now() };
+      ws.send(JSON.stringify({ realtimeInput: { text: "(Der Anruf wird angenommen.)" } }));
+      $("mic").disabled = false; $("say").disabled = false;
+      if ($("turns").value !== "tap") { sending = true; $("mic").textContent = "Mute"; $("mic").classList.add("on"); }
+      return;
+    }
+    if (m.serverContent) onServerContent(m.serverContent);
+    if (m.toolCall) onToolCall(m.toolCall);
+    if (m.usageMetadata) { S.usage = m.usageMetadata; }
+    if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) resumeHandle = m.sessionResumptionUpdate.newHandle;
+    if (m.goAway) log("goAway, time left", m.goAway.timeLeft);
+    renderStats();
+  };
+}
+function onServerContent(c){
+  if (c.interrupted) { log("interrupted"); stopPlayback(); }
+  if (c.inputTranscription && c.inputTranscription.text && $("turns").value !== "tap") { // hands-free: time the reply from your last words
+    if (!turn || turn.firstAudioAt != null) { turn = { youText: "" }; youLine = ""; }
+    turn.sentAt = performance.now();
+  }
+  if (c.inputTranscription && c.inputTranscription.text) { youLine = (turn && turn.youText || "") + c.inputTranscription.text; if (turn) turn.youText = youLine; showCaps(); }
+  if (c.outputTranscription && c.outputTranscription.text) {
+    if (newTurnText) { lenaLine = ""; newTurnText = false; }
+    lenaLine += c.outputTranscription.text; showCaps();
+  }
+  for (const p of (c.modelTurn && c.modelTurn.parts) || []) {
+    if (p.inlineData && /audio/.test(p.inlineData.mimeType || "audio")) {
+      const rate = +((p.inlineData.mimeType || "").match(/rate=(\d+)/) || [0, 24000])[1];
+      if (turn && turn.firstAudioAt == null) { turn.firstAudioAt = performance.now(); turn.latency = turn.firstAudioAt - turn.sentAt; log("first audio after", Math.round(turn.latency), "ms"); }
+      if (state !== "listening") setState("speaking");
+      playPcm(p.inlineData.data, rate);
+    }
+  }
+  if (c.turnComplete) {
+    log("turn complete");
+    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; }
+    turn = null; newTurnText = true; lenaTurnHasMood = false;
+    if (!playing.length && state !== "listening") setState("waiting");
+  }
+}
+function onToolCall(tc){
+  const responses = [];
+  for (const f of tc.functionCalls || []) {
+    if (f.name === "set_mood") { const mood = f.args && f.args.mood; $("mood").textContent = mood ? "mood: " + mood : ""; lenaTurnHasMood = true; log("mood →", mood); }
+    responses.push({ id: f.id, name: f.name, response: { result: "ok" } });
+  }
+  if (responses.length) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+}
+function talk(){
+  if (!ws || ws.readyState !== 1) return;
+  const tap = $("turns").value === "tap";
+  if (!tap) { // hands-free: the mic streams all the time and Gemini finds the pauses; Talk only mutes/unmutes
+    sending = !sending; $("mic").textContent = sending ? "Mute" : "Unmute"; $("mic").classList.toggle("on", sending);
+    if (!sending) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+    return;
+  }
+  if (state !== "listening") {
+    stopPlayback(); // barge-in: you start talking, Lena stops
+    youLine = ""; showCaps();
+    turn = { youText: "" };
+    if (tap) ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+    sending = true; setState("listening");
+  } else {
+    sending = false;
+    if (tap) ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+    else ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+    turn.sentAt = performance.now(); setState("thinking");
+  }
+}
+function typeLine(){
+  const t = prompt("Type to Lena:"); if (!t || !ws) return;
+  stopPlayback(); youLine = t; showCaps(); turn = { sentAt: performance.now(), youText: t };
+  ws.send(JSON.stringify({ realtimeInput: { text: t } })); setState("thinking");
+}
+function endCall(fromClose){
+  if (ws && !fromClose) { try { ws.close(1000); } catch {} }
+  ws = null; stopMic(); stopPlayback(); callStart = 0; resumeHandle = null;
+  $("mic").disabled = true; $("say").disabled = true; $("call").textContent = "Call Lena"; $("call").classList.remove("end");
+  setState("idle"); renderStats();
+}
+$("call").onclick = () => ws ? endCall(false) : startCall();
+$("mic").onclick = talk;
+$("say").onclick = typeLine;
+$("copy").onclick = async () => { renderStats(); const text = $("stats").textContent + "\n\n" + $("log").textContent.split("\n").slice(-40).join("\n"); try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; } catch { prompt("Copy this:", text); } };
+renderStats();
+</script>
+</body>
+</html>

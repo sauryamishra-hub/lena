@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <title>Concept D — Nachtzug: softer and warmer, lit by the window, gold rim light, friendlier eyes</title>
+  <defs>
+    <radialGradient id="glow" cx="80%" cy="30%" r="70%"><stop offset="0" stop-color="#2B3550"/><stop offset="1" stop-color="#0F1013"/></radialGradient>
+  </defs>
+  <rect width="400" height="500" fill="url(#glow)"/>
+  <!-- window with streaking lights -->
+  <rect x="250" y="20" width="140" height="300" rx="40" fill="#202A42"/>
+  <rect x="262" y="70" width="70" height="5" rx="2.5" fill="#E9B949" opacity=".7"/>
+  <rect x="280" y="130" width="95" height="4" rx="2" fill="#E9B949" opacity=".5"/>
+  <rect x="265" y="200" width="50" height="5" rx="2.5" fill="#E5484D" opacity=".6"/>
+  <rect x="300" y="250" width="70" height="4" rx="2" fill="#E9B949" opacity=".4"/>
+  <!-- body -->
+  <path d="M60 500 Q60 380 150 360 L250 360 Q340 380 340 500 Z" fill="#23252C"/>
+  <path d="M250 360 Q340 380 340 500 L322 500 Q318 395 248 372 Z" fill="#E9B949" opacity=".35"/>
+  <rect x="160" y="330" width="80" height="55" rx="26" fill="#D52B1E"/>
+  <!-- head: rounded, slightly wider at cheeks -->
+  <path d="M120 220 Q120 120 200 118 Q285 120 283 222 Q282 320 200 326 Q118 320 120 220 Z" fill="#E2AA85"/>
+  <!-- rim light on the window side -->
+  <path d="M283 222 Q282 320 200 326 Q262 300 270 222 Q272 150 240 125 Q283 150 283 222 Z" fill="#F2C88A" opacity=".55"/>
+  <!-- hair: soft asymmetric crop with a swoop -->
+  <path d="M116 230 Q105 110 205 105 Q295 105 290 195 Q255 150 205 160 Q175 200 128 232 Z" fill="#1E1614"/>
+  <path d="M205 160 Q240 175 262 215 Q275 175 255 150 Z" fill="#1E1614"/>
+  <!-- earring -->
+  <circle cx="126" cy="268" r="12" fill="none" stroke="#F2B705" stroke-width="5"/>
+  <!-- eyes with highlights -->
+  <ellipse cx="170" cy="232" rx="11" ry="14" fill="#0F1013"/><circle cx="174" cy="227" r="3.5" fill="#fff"/>
+  <ellipse cx="235" cy="232" rx="11" ry="14" fill="#0F1013"/><circle cx="239" cy="227" r="3.5" fill="#fff"/>
+  <path d="M152 206 Q170 198 186 206" fill="none" stroke="#1E1614" stroke-width="5" stroke-linecap="round"/>
+  <path d="M218 204 Q236 194 252 200" fill="none" stroke="#1E1614" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="150" cy="272" rx="15" ry="9" fill="#D52B1E" opacity=".22"/><ellipse cx="252" cy="272" rx="15" ry="9" fill="#D52B1E" opacity=".22"/>
+  <path d="M203 250 Q210 266 199 268" fill="none" stroke="#B77E5D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M178 288 Q202 304 226 288 Q202 296 178 288 Z" fill="#8C2A22"/>
+  <!-- sleeve pushed up, hand at chin (thinking habit) -->
+  <path d="M70 500 L95 420 L140 430 L125 500 Z" fill="#23252C"/>
+</svg>

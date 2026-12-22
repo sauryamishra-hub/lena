@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <title>Concept A — Kreis: pure circle-and-block geometry, big head, very close to the app</title>
+  <rect width="400" height="500" fill="#0F1013"/>
+  <!-- window -->
+  <rect x="210" y="40" width="170" height="210" rx="28" fill="#1B2233"/>
+  <circle cx="250" cy="120" r="5" fill="#E9B949" opacity=".8"/><circle cx="300" cy="170" r="3" fill="#E9B949" opacity=".6"/>
+  <circle cx="345" cy="95" r="4" fill="#E5484D" opacity=".6"/><rect x="230" y="200" width="60" height="4" fill="#E9B949" opacity=".4"/>
+  <rect x="300" y="215" width="70" height="4" fill="#E9B949" opacity=".3"/>
+  <!-- body: jacket block + red roll-neck -->
+  <path d="M70 500 L70 420 Q70 360 140 350 L260 350 Q330 360 330 420 L330 500 Z" fill="#2A2C33"/>
+  <rect x="165" y="320" width="70" height="50" rx="20" fill="#D52B1E"/>
+  <path d="M150 350 L200 420 L250 350 Z" fill="#D52B1E"/>
+  <circle cx="125" cy="440" r="7" fill="#F2B705"/>
+  <!-- head: perfect circle -->
+  <circle cx="200" cy="225" r="105" fill="#E8B48F"/>
+  <!-- hair: half disc + asymmetric wedge -->
+  <path d="M95 225 A105 105 0 0 1 305 215 L305 180 Q250 150 210 175 L120 260 Z" fill="#1A1414"/>
+  <path d="M95 225 A105 105 0 0 1 200 120 L150 250 L100 262 Z" fill="#1A1414"/>
+  <!-- earring -->
+  <circle cx="300" cy="268" r="13" fill="none" stroke="#F2B705" stroke-width="6"/>
+  <!-- eyes, brows -->
+  <circle cx="165" cy="235" r="8" fill="#0F1013"/><circle cx="240" cy="235" r="8" fill="#0F1013"/>
+  <rect x="150" y="210" width="30" height="6" rx="3" fill="#1A1414"/><rect x="225" y="206" width="30" height="6" rx="3" fill="#1A1414" transform="rotate(-6 240 209)"/>
+  <!-- cheeks -->
+  <circle cx="148" cy="270" r="14" fill="#D52B1E" opacity=".25"/><circle cx="257" cy="270" r="14" fill="#D52B1E" opacity=".25"/>
+  <!-- nose arc, mouth arc -->
+  <path d="M200 245 Q208 262 196 266" fill="none" stroke="#B5805E" stroke-width="5" stroke-linecap="round"/>
+  <path d="M175 288 Q200 306 228 286" fill="none" stroke="#8C2A22" stroke-width="7" stroke-linecap="round"/>
+</svg>
