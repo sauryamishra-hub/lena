@@ -1,0 +1,12 @@
+{
+  "name": "lena",
+  "private": true,
+  "description": "Lena, conversation-first German practice. The app itself is static files served by GitHub Pages; this file is only for the test suite.",
+  "scripts": {
+    "pretest": "node tests/prepare.js",
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

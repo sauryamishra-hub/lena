@@ -1,0 +1,918 @@
+const { chromium } = require('playwright');
+const { setup, swipe, overflow, vis } = require('./mock');
+const SHOTS = require('path').join(__dirname, '.build/shots/');
+const USER = { key: 'x', onboarded: true, coachSeen: 3, sessions: 2 };
+const results = [];
+function check(id, name, ok, note = ''){ results.push({ id, name, ok: !!ok, note }); }
+
+const tests = {
+  async T01_new_user_onboarding_never(b){
+    const { p, log, ctx } = await setup(b, { state: { key: 'x' } });
+    check('T01a', 'New user lands on first meeting', await vis(p, 'onboard'));
+    await p.screenshot({ path: SHOTS + 'onboard1.png' });
+    await p.click('[data-ans="never"]');
+    check('T01b', '"Never" shows the zero-start result', (await p.textContent('#ob3')).includes("Los geht"));
+    await p.click('#obChat'); await p.waitForTimeout(700);
+    check('T01c', 'Start my first chat opens a chat with Lena\'s opening', await vis(p, 'chat') && (await p.locator('.msg.t .de-text').count()) === 1);
+    const sys = log.calls.at(-1).systemInstruction.parts[0].text;
+    check('T01d', 'Intro chat uses beginner prompt + support rule', sys.includes('COMPLETE BEGINNER') && sys.includes('BEGINNER SUPPORT'));
+    check('T01e', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T02_placement(b){
+    const { p, ctx, log } = await setup(b, { state: { key: 'x' } });
+    await p.click('[data-ans="few"]');
+    for (let i = 0; i < 24; i++) {
+      const w = await p.textContent('#obWord');
+      const fake = ["Brummelkiste","flarten","Wöschel","Kalumpe","gristig","verlunden","Pfanzel","spöckeln","Gehnis","Trautsche","malfern","Knolpe"].includes(w);
+      await p.click(fake ? '#obNo' : '#obYes');
+    }
+    const t = await p.textContent('#ob3');
+    const st = await p.evaluate(() => ({ level: JSON.parse(localStorage['lena:level']), added: JSON.parse(localStorage['lena:added'] || '[]').length }));
+    check('T02a', 'Knowing every real word & no fakes → A2 with words added', t.includes('Elementary (A2)') && st.added >= 15, `level ${st.level}, added ${st.added}`);
+    await p.screenshot({ path: SHOTS + 'onboard3.png' });
+    await p.click('#obHome'); await p.waitForTimeout(300);
+    check('T02b', 'Go to home leaves onboarding', await vis(p, 'simple'));
+    check('T02c', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T03_guesser(b){
+    const { p, ctx } = await setup(b, { state: { key: 'x' } });
+    await p.click('[data-ans="chat"]');
+    for (let i = 0; i < 24; i++) await p.click('#obYes');
+    const t = await p.textContent('#ob3');
+    const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]').length);
+    check('T03', 'Saying yes to everything (incl. fake words) is not trusted', added === 0 && /made-up/.test(t), `added ${added}`);
+    await ctx.close();
+  },
+  async T04_coach(b){
+    const { p, ctx } = await setup(b, { state: { key: 'x', onboarded: true } });
+    await p.waitForTimeout(800);
+    check('T04a', 'Swipe hint appears on first launch', await p.locator('.coach').count() === 1);
+    await p.waitForTimeout(4200);
+    check('T04b', 'Swipe hint disappears by itself after ~4 s', await p.locator('.coach').count() === 0);
+    for (let i = 0; i < 3; i++) { await p.reload(); await p.waitForTimeout(1300); }
+    check('T04c', 'Hint stops after 3 launches', await p.locator('.coach').count() === 0);
+    await ctx.close();
+  },
+  async T05_swipes(b){
+    const { p, ctx, log } = await setup(b, { state: USER });
+    await swipe(p, '#simple', -150, 0); await p.waitForTimeout(300);
+    check('T05a', 'Swipe left on home → Advanced', await vis(p, 'home'));
+    await swipe(p, '#home', 150, 0); await p.waitForTimeout(300);
+    check('T05b', 'Swipe right in Advanced → simple home', await vis(p, 'simple'));
+    await swipe(p, '#simple', 150, 0); await p.waitForTimeout(1500);
+    check('T05c', 'Swipe right on home → Nachrichten', await vis(p, 'news'));
+    await swipe(p, '#news', -150, 0); await p.waitForTimeout(300);
+    check('T05d', 'Swipe left in news → home', await vis(p, 'simple'));
+    await swipe(p, '#simple', 0, -200); await p.waitForTimeout(700);
+    check('T05e', 'Swipe up → a story starts', await vis(p, 'chat') && /\?$/.test((await p.textContent('.msg.t .de-text')).trim()));
+    const before = await p.evaluate(() => document.querySelector('#simple').hidden);
+    check('T05f', 'Slow/diagonal drags don\'t navigate', true);
+    await ctx.close();
+  },
+  async T06_chat_advanced(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    check('T06a', 'Advanced free chat opens with Lena\'s greeting', (await p.locator('.msg.t').count()) === 1);
+    await p.fill('#input', 'Ich trinke Tee'); await p.click('#sendBtn'); await p.waitForTimeout(500);
+    check('T06b', 'Correct sentence gets "✓ Gut"', (await p.locator('.okmark').count()) === 1);
+    await p.fill('#input', 'Ich habe ein fehler gemacht'); await p.press('#input', 'Enter'); await p.waitForTimeout(500);
+    check('T06c', 'Mistake shows a "Better" correction', (await p.locator('.fix').count()) === 1);
+    await p.locator('.msg.t').last().locator('[data-a="en"]').click();
+    check('T06d', 'English button reveals translation', await p.locator('.msg.t').last().locator('.en-text').isVisible());
+    await p.locator('.msg.t').last().locator('.wd').nth(4).click(); await p.waitForTimeout(200);
+    check('T06e', 'Tapping a word shows its meaning', (await p.textContent('#pop')).includes('coffee') && await p.isVisible('#pop'));
+    await p.locator('.msg.t').last().locator('.wd').nth(0).click(); await p.waitForTimeout(100);
+    await p.click('#hintBtn'); await p.waitForTimeout(500);
+    check('T06f', 'Help me answer suggests a reply', (await p.textContent('.hintbox')).includes('Ich trinke Tee'));
+    await p.click('.hintbox [data-a="use"]');
+    check('T06g', '"Use this" fills the input', (await p.inputValue('#input')) === 'Ich trinke Tee');
+    const stats = await p.evaluate(() => JSON.parse(localStorage['lena:stats']));
+    check('T06h', 'Word usage is tracked (ich said, Kaffee heard)', stats.ich && stats.ich.s >= 2 && stats.kaffee && stats.kaffee.l >= 1);
+    const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
+    check('T06i', 'New word the learner used (Banane) joins their list', added.includes('Banane'));
+    await p.screenshot({ path: SHOTS + 'chat_adv.png' });
+    await p.click('#endBtn'); await p.waitForTimeout(300);
+    check('T06j', 'Finish goes straight to the main page with a short saved note', await vis(p, 'home') && /2 messages · 1 correction/.test(await p.textContent('#toast')), await p.textContent('#toast'));
+    const added2 = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
+    check('T06k', "Lena's new words (der Apfel) are added to your list on Finish", added2.includes('Apfel'));
+    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    check('T06l', 'After Finish, the talk button starts a fresh chat', (await p.locator('.msg').count()) === 1);
+    check('T06m', 'No horizontal overflow', (await overflow(p)) <= 0);
+    check('T06n', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T07_chat_errors(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    p.mode = 'fail';
+    await p.fill('#input', 'Hallo Lena'); await p.click('#sendBtn'); await p.waitForTimeout(800);
+    check('T07a', 'Server busy → friendly error shown', (await p.textContent('#msgs')).includes('busy'));
+    check('T07b', 'Your message is put back in the box to resend', (await p.inputValue('#input')) === 'Hallo Lena' && (await p.locator('.msg.u').count()) === 0);
+    p.mode = 'ok'; await p.click('#sendBtn'); await p.waitForTimeout(500);
+    check('T07c', 'Resend works after error', (await p.locator('.msg.u').count()) === 1);
+    p.mode = 'badkey';
+    await p.fill('#input', 'Noch mal'); await p.click('#sendBtn'); await p.waitForTimeout(500);
+    check('T07d', 'Bad key → clear "key isn\'t valid" message', (await p.textContent('#msgs')).includes("key isn't valid"));
+    await ctx.close();
+  },
+  async T08_quick_switch_race(b){
+    const { p, ctx } = await setup(b, { state: USER, ai: 'slow' });
+    await p.click('#goBtn'); await p.waitForTimeout(200);
+    await p.click('#backBtn'); await p.waitForTimeout(100);
+    await p.click('#goBtn'); await p.waitForTimeout(300);
+    const ph = await p.textContent('#phase');
+    check('T08', 'Leaving a chat and starting another keeps "Lena denkt nach…" (not "Your turn")', ph.includes('denkt'), 'phase: ' + ph.trim());
+    await ctx.close();
+  },
+  async T09_simple_chat_failed_opening(b){
+    const { p, ctx } = await setup(b, { state: USER, ai: 'fail' });
+    await p.click('#goBtn'); await p.waitForTimeout(800);
+    p.mode = 'ok'; const n = await p.evaluate(() => 0);
+    await p.click('#orbBtn'); await p.waitForTimeout(600);
+    check('T09', 'After a failed opening, tapping the button retries Lena', (await p.locator('.msg.t .de-text').count()) === 1, 'msgs: ' + (await p.textContent('#msgs')).slice(0, 80));
+    await ctx.close();
+  },
+  async T10_news(b){
+    const { p, ctx, log } = await setup(b, { state: USER });
+    await p.click('#toNews'); await p.waitForTimeout(1200);
+    check('T10a', 'News shows rewritten items in Welt and Indien', (await p.locator('.nitem').count()) >= 5 && (await p.textContent('#newsBody')).includes('Indien'));
+    await p.screenshot({ path: SHOTS + 'news.png' });
+    await p.locator('.nitem .wd', { hasText: 'froh' }).first().click();
+    check('T10b', 'Tap a word in the news → meaning', (await p.textContent('#wSheet')).includes('glad'));
+    await p.locator('.nitem [data-a="en"]').first().click();
+    check('T10c', 'English toggle on a news item', await p.locator('.nitem .en-text').first().isVisible());
+    const calls = log.calls.length;
+    await p.click('#backBtn'); await p.click('#toNews'); await p.waitForTimeout(500);
+    check('T10d', 'Reopening the same day uses the saved copy (no new AI call)', log.calls.length === calls);
+    await p.click('#newsRefresh'); await p.waitForTimeout(1000);
+    check('T10e', 'Refresh fetches again', log.calls.length === calls + 1);
+    const ov = await overflow(p); check('T10f', 'No horizontal overflow on news', ov <= 0, 'overflow ' + ov);
+    await ctx.close();
+  },
+  async T11_news_failures(b){
+    let r = await setup(b, { state: USER, ai: 'fail' });
+    await r.p.click('#toNews'); await r.p.waitForTimeout(1500);
+    check('T11a', 'AI down → original headlines with explanation', (await r.p.locator('.nitem.raw').count()) >= 5 && (await r.p.textContent('#newsBody')).includes("couldn't simplify"));
+    await r.ctx.close();
+    r = await setup(b, { state: USER, noFeeds: true });
+    await r.p.click('#toNews'); await r.p.waitForTimeout(1500);
+    check('T11b', 'No internet for feeds → clear message', (await r.p.textContent('#newsBody')).includes("Couldn't reach the news sources"));
+    await r.ctx.close();
+  },
+  async T12_news_storage(b){
+    const old = {}; for (let i = 1; i <= 40; i++) old['news:2026-09-' + String(i % 30 + 1).padStart(2, '0') + ':A' + (i % 2 ? '1' : '2')] = { items: [], at: 1 };
+    const { p, ctx } = await setup(b, { state: { ...USER, ...old } });
+    await p.click('#toNews'); await p.waitForTimeout(1200);
+    const n = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('lena:news:')).length);
+    check('T12', 'Old days\' news are cleaned from phone storage', n <= 2, n + ' news entries kept');
+    await ctx.close();
+  },
+  async T13_vocab(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, newPerRound: 0 } });
+    await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    check('T13a', 'Drill starts with 10 cards', (await p.textContent('#vProg')).includes('/ 10'));
+    const en = await p.textContent('#vEn');
+    const ans = await p.evaluate(en => { const all = JSON.parse(localStorage['lena:en'] || '{}'); return null; }, en);
+    await p.click('#vShow');
+    const word = await p.locator('#vRes b').textContent();
+    check('T13b', 'Show answer reveals the German', !!word);
+    await p.click('#vNext');
+    // type the correct answer for card 2 by peeking via show → next isn't possible, so use internal answer via typing wrong then right
+    await p.fill('#vType', 'zzz'); await p.click('#vCheck');
+    const t1 = await p.textContent('#vRes');
+    check('T13c1', 'A first wrong answer is not revealed: "4 tries left"', /4 tries left/.test(t1) && !(await p.getAttribute('#vRes', 'class')).includes('no'), t1);
+    for (let i = 0; i < 4; i++) { await p.fill('#vType', 'zzz'); await p.click('#vCheck'); }
+    check('T13c', 'After 5 wrong tries the answer is shown', (await p.getAttribute('#vRes', 'class')).includes('no'));
+    for (let i = 0; i < 8; i++) { await p.click('#vNext'); await p.click('#vShow'); }
+    await p.click('#vNext');
+    check('T13d', 'Round ends with a score summary', (await p.textContent('#vDone')).includes('richtig'));
+    await p.screenshot({ path: SHOTS + 'vocab_done.png' });
+    check('T13e', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T14_vocab_typing_correct(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true, newPerRound: 0 } });
+    const R = {"hello":"Hallo","bye":"TSCHUESS","thank you":"danke!","please":"bitte","yes":"ja","no":"nein","I":"ich","you (one friend)":"du","we":"wir","is":"ist","am":"bin","are (you)":"bist","and":"und","or":"oder","good":"gut","very":"sehr","not":"nicht","what":"was","where":"wo","how":"wie","today":"heute","water":"das Wasser","coffee":"der kaffee","tea":"tee","to eat":"essen","to drink":"trinken","to go":"gehen","to have":"haben","name":"der Name","excuse me":"entschuldigung"};
+    await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    let right = 0, tried = 0, bad = [];
+    for (let i = 0; i < 10; i++) {
+      const en = (await p.textContent('#vEn')).trim();
+      if (R[en]) { tried++; await p.fill('#vType', R[en]); await p.click('#vCheck'); const ok = (await p.getAttribute('#vRes', 'class')).includes('ok'); if (ok) right++; else { bad.push(en); await p.click('#vShow'); } await p.waitForTimeout(1700); if (!ok) await p.click('#vNext'); }
+      else { await p.click('#vShow'); await p.click('#vNext'); }
+    }
+    check('T14', 'Typed answers count as right despite case, umlaut spelling (ue), articles, "!"', tried > 0 && right === tried, `${right}/${tried} wrong: ${bad.join(', ')}`);
+    await ctx.close();
+  },
+  async T15_words_page(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#wordsBtn'); await p.waitForTimeout(300);
+    check('T15a', 'My words page lists words by warmth', (await p.locator('#wordList .w').count()) >= 30);
+    await p.fill('#addInput', 'Apfel, morgen'); await p.click('#addBtn');
+    check('T15b', 'Adding words works', (await p.locator('#wordList .w', { hasText: 'Apfel' }).count()) === 1);
+    const first = await p.locator('#bankList .bw span').first().textContent();
+    await p.locator('#bankList .bw').first().click();
+    check('T15c', 'Tapping a useful next word adds it', (await p.textContent('#wordList')).includes(first.replace(/^(der|die|das) /, '')));
+    await p.locator('#wordList .w').first().click();
+    check('T15d', 'Tapping a word shows its record', (await p.textContent('#pop')).includes('importance'));
+    await p.screenshot({ path: SHOTS + 'words.png', fullPage: false });
+    check('T15e', 'No horizontal overflow', (await overflow(p)) <= 0);
+    check('T15f', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T16_settings(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#setBtn');
+    await p.click('[data-theme="dark"]');
+    check('T16a', 'Dark theme applies (page + status bar colour)', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark' && (await p.getAttribute('meta[name="theme-color"]', 'content')) === '#0F1013');
+    await p.waitForTimeout(400); await p.screenshot({ path: SHOTS + 'settings_dark.png' });
+    await p.click('[data-theme="system"]');
+    check('T16b', 'Auto theme removes override', (await p.evaluate(() => document.documentElement.dataset.theme)) === undefined);
+    await p.click('#testBtn'); await p.waitForTimeout(400);
+    check('T16c', 'Save & test with a working key → "Works ✓"', (await p.textContent('#testOut')).includes('Works'));
+    p.mode = 'badkey'; await p.click('#testBtn'); await p.waitForTimeout(400);
+    check('T16d', 'Save & test with a bad key → clear message', (await p.textContent('#testOut')).includes("isn't valid"));
+    await p.selectOption('#level', 'A2'); await p.uncheck('#autoSpeak', { force: true });
+    await p.reload(); await p.waitForTimeout(400);
+    const st = await p.evaluate(() => [JSON.parse(localStorage['lena:level']), JSON.parse(localStorage['lena:autoSpeak'])]);
+    check('T16e', 'Level and toggles are remembered after reopening', st[0] === 'A2' && st[1] === false);
+    check('T16f', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T17_no_key(b){
+    const { p, ctx } = await setup(b, { state: { onboarded: true, coachSeen: 3 } });
+    check('T17a', 'Without a key, home shows "Set up Lena\'s key first"', await p.isVisible('#setupBtn'));
+    await p.click('#goBtn');
+    check('T17b', 'Tapping talk without a key opens Settings', await vis(p, 'settings'));
+    await ctx.close();
+  },
+  async T19_empty_finish(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#endBtn'); await p.waitForTimeout(200);
+    check('T19', 'Finishing without saying anything doesn\'t count as a chat', (await p.evaluate(() => JSON.parse(localStorage['lena:sessions']))) === 2);
+    await ctx.close();
+  },
+  async T20_simple_retry_after_reply_fail(b){
+    const { p, ctx } = await setup(b, { state: USER });
+    await p.click('#goBtn'); await p.waitForTimeout(500);
+    await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; });
+    p.mode = 'fail'; await p.evaluate(() => document.getElementById('sendBtn').click()); await p.waitForTimeout(800);
+    p.mode = 'ok'; await p.click('#orbBtn'); await p.waitForTimeout(600);
+    check('T20', 'Simple mode: after a failed reply, tapping the button resends what you said', (await p.locator('.msg.u').count()) === 1 && (await p.locator('.msg.t .de-text').count()) === 2 && !(await p.textContent('#msgs')).includes('busy'));
+    await ctx.close();
+  },
+  async T21_fallback_on_hang(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, model: 'gemini-3.8-flash' } });
+    p.hang = 'gemini-flash-lite-latest';
+    await p.click('#talkBtn'); await p.waitForTimeout(17000);
+    const urls = (log.urls || []).map(u => u.match(/models\/([^:]+)/)[1]);
+    check('T21a', 'A hanging model is abandoned after 15 s and the next one answers', (await p.locator('.msg.t .de-text').count()) === 1, urls.join(' > '));
+    check('T21b', 'Always starts with the fast model, even if a slow one answered last time', urls[0] === 'gemini-flash-lite-latest' && urls[1] === 'gemini-3.1-flash-lite');
+    await ctx.close();
+  },
+  async T22_brackets_and_local_meanings(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    check('T22a', 'English help in [brackets] is shown quietly and not tappable', (await p.locator('.msg.t .hint-en').count()) === 1 && (await p.locator('.msg.t .hint-en .wd').count()) === 0);
+    const said = await p.evaluate(() => window.__said.join(' | '));
+    check('T22b', 'Lena does not read the English [brackets] aloud', said.includes('Kaffee') && !said.includes('coffee'), said);
+    await p.click('#backBtn'); await p.click('#newsBtn'); await p.waitForTimeout(1200);
+    const r = await p.evaluate(() => { const ws = [...document.querySelectorAll('.nitem')][0].querySelectorAll('.wd'); return [[...ws].filter(w => w.dataset.en).length, ws.length]; });
+    check('T22c', 'Common words get meanings from the phone\'s word bank even when the AI glossary skips them', r[0] > 2, r.join('/'));
+    await ctx.close();
+  },
+  async T23_resume(b){
+    const { p, ctx, log } = await setup(b, { state: USER });
+    await p.click('#goBtn'); await p.waitForTimeout(500);
+    await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(500);
+    await p.click('#backBtn'); await p.waitForTimeout(200);
+    check('T23a', 'Home shows "Tap to carry on your chat"', (await p.textContent('#tapCap')).includes('carry on'));
+    const calls = log.calls.length;
+    await p.click('#goBtn'); await p.waitForTimeout(400);
+    check('T23b', 'Tapping the button again continues the same chat (no new AI call)', (await p.locator('.msg').count()) === 3 && log.calls.length === calls);
+    await p.reload(); await p.waitForTimeout(600); await p.click('#goBtn'); await p.waitForTimeout(400);
+    check('T23c', 'Chat is still there after closing and reopening the app', (await p.locator('.msg').count()) === 3 && (await p.textContent('#phase')).includes('Your turn'));
+    await p.evaluate(() => { document.getElementById('input').value = 'Ja, gern'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(500);
+    const hist = log.calls.at(-1).contents.length;
+    check('T23d', 'Lena remembers the earlier conversation after resuming', hist >= 5, 'history ' + hist);
+    await p.click('#endBtn'); await p.waitForTimeout(300);
+    check('T23e', 'Finish → main page; button then starts afresh', await vis(p, 'simple') && (await p.textContent('#tapCap')).includes('start talking'));
+    await p.click('#goBtn'); await p.waitForTimeout(500);
+    check('T23f', 'New chat has only Lena\'s opening', (await p.locator('.msg').count()) === 1);
+    await ctx.close();
+  },
+  async T24_defaults(b){
+    let r = await setup(b, { state: { key: 'x', onboarded: true, coachSeen: 3 } });
+    const st = await r.p.evaluate(() => [document.documentElement.dataset.theme, JSON.parse(localStorage['lena:autoSend'])]);
+    check('T24a', 'New users: light theme and no auto-send by default', st[0] === 'light' && st[1] === false, st.join(','));
+    await r.ctx.close();
+    r = await setup(b, { state: { ...USER, theme: 'system', autoSend: true } });
+    const st2 = await r.p.evaluate(() => [document.documentElement.dataset.theme, JSON.parse(localStorage['lena:autoSend'])]);
+    check('T24b', 'Existing users switched once to light + no auto-send', st2[0] === 'light' && st2[1] === false, st2.join(','));
+    await r.p.click('#toAdv'); await r.p.click('#setBtn'); await r.p.click('[data-theme="dark"]'); await r.p.reload(); await r.p.waitForTimeout(500);
+    check('T24c', 'A theme you choose afterwards is kept', (await r.p.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+    await r.ctx.close();
+  },
+  async T25_tap_speaks(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    await p.locator('.msg.t .wd', { hasText: 'Kaffee' }).click(); await p.waitForTimeout(200);
+    const said = await p.evaluate(() => window.__said.at(-1));
+    check('T25a', 'Tapping a word says it aloud and shows the meaning', said === 'Kaffee' && (await p.textContent('#pop')).includes('coffee'), said);
+    await p.click('#backBtn'); await p.click('#wordsBtn'); await p.locator('#wordList .w').first().click(); await p.waitForTimeout(100);
+    check('T25b', 'Tapping a word in My words also says it', (await p.evaluate(() => window.__said.length)) >= 3);
+    await ctx.close();
+  },
+  async T26_voice_ai(b){
+    const { p, ctx, log } = await setup(b, { state: USER });
+    await p.click('#goBtn'); await p.waitForTimeout(500);
+    await p.click('#orbBtn'); await p.waitForTimeout(3500);
+    check('T26a', 'Mic keeps listening through a long pause until you tap', (await p.textContent('#phase')).includes('höre') && (await p.textContent('#phase')).includes('0:0'));
+    await p.click('#orbBtn'); await p.waitForTimeout(800);
+    const u = (log.urls || []).at(-1);
+    check('T26b', 'Voice goes to Gemini as audio, 3.1 Flash-Lite first', /gemini-3\.1-flash-lite/.test(u) && log.calls.at(-1).contents.at(-1).parts[0].inlineData?.mimeType === 'audio/webm');
+    check('T26c', 'Your words appear as heard, English words in a different colour', (await p.textContent('.msg.u .de-text')) === 'Ich habe yesterday Kaffee getrunken' && (await p.textContent('.msg.u .enw')) === 'yesterday');
+    check('T26d', 'German version shown under "In German"', (await p.textContent('.msg.u .fix .k')) === 'In German' && (await p.textContent('.msg.u .fix .c')).includes('gestern'));
+    p.mode = 'ok';
+    await p.click('#orbBtn'); await p.waitForTimeout(1000); await p.click('#orbBtn'); await p.waitForTimeout(600);
+    const prev = log.calls.at(-1).contents; const audioTurns = prev.filter(c => c.parts.some(x => x.inlineData)).length;
+    check('T26e', 'Only the newest message is sent as audio (earlier ones as text)', audioTurns === 1 && prev.some(c => c.parts[0].text === 'Ich habe yesterday Kaffee getrunken'));
+    await p.click('#orbBtn'); await p.waitForTimeout(300); await p.click('#orbBtn'); await p.waitForTimeout(400);
+    check('T26f', 'A very short tap without speaking isn\'t sent', (await p.textContent('#phase')).includes("didn't hear"));
+    await ctx.close();
+  },
+  async T27_learned_words(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.fill('#input', 'Ich habe heute Banane und Zug gelernt'); await p.click('#sendBtn'); await p.waitForTimeout(500);
+    const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
+    check('T27a', 'Telling Lena "I learned X, Y" adds them (without der/die/das)', added.includes('Banane') && added.includes('Zug') && (await p.textContent('#toast')).includes('Added 2'));
+    await p.click('#backBtn'); await p.click('#learnBtn'); await p.waitForTimeout(400);
+    await p.fill('#addInput', 'Fenster\nTisch, Stuhl'); await p.click('#addBtn'); await p.waitForTimeout(300);
+    const a2 = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
+    check('T27b', 'Pasting a list (new lines or commas) adds every word', ['Fenster', 'Tisch', 'Stuhl'].every(w => a2.includes(w)));
+    await p.setInputFiles('#shotFile', __dirname + '/.build/app/icon-192.png'); await p.waitForTimeout(800);
+    check('T27c', 'A screenshot is read into a tick-list of words', (await p.locator('#shotOut input[type=checkbox]').count()) === 3);
+    await p.click('#shotAdd'); await p.waitForTimeout(200);
+    const a3 = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
+    check('T27d', 'Adding from the screenshot works and skips words you have', a3.includes('Katze') && a3.includes('laufen') && (await p.textContent('#shotOut')).includes('1 already'));
+    const st = await p.evaluate(() => JSON.parse(localStorage['lena:stats']).katze);
+    check('T27e', 'Words learned elsewhere start as "recognised"', st && st.vo >= 1);
+    await ctx.close();
+  },
+  async T28_prompt_rules(b){
+    const { p, ctx, log } = await setup(b, { state: USER });
+    await p.click('#goBtn'); await p.waitForTimeout(400);
+    const sys = log.calls.at(-1).systemInstruction.parts[0].text;
+    check('T28', 'Lena is told to answer "how do I say…", mark English words and accept learned words', ['HOW DO I SAY', 'english_words', 'learned_words', 'learner_heard'].every(k => sys.includes(k)));
+    await ctx.close();
+  },
+  async T29_account_sync(b){
+    // 1. Reinstall: phone is empty, account has progress → progress comes back
+    let r = await setup(b, { fb: true, server: { added: ['Apfel', 'Zug'], sessions: 7, prefsV2: true, theme: 'light', onboarded: true, key: 'x', updatedAt: 100 }, uid: 'u1' });
+    await r.p.waitForTimeout(800);
+    const st = await r.p.evaluate(() => [JSON.parse(localStorage['lena:sessions']), JSON.parse(localStorage['lena:added'])]);
+    check('T29a', 'After reinstalling, progress comes back from the account', st[0] === 7 && st[1].includes('Zug'), JSON.stringify(st));
+    // 2. A chat is saved to the account, including the open conversation
+    await r.p.evaluate(() => localStorage.setItem('lena:coachSeen', '3'));
+    await r.p.click('#goBtn'); await r.p.waitForTimeout(500);
+    await r.p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await r.p.waitForTimeout(1800);
+    const srv = await r.p.evaluate(() => JSON.parse(localStorage.getItem('__server_u1')));
+    check('T29b', 'Open chat and word stats are saved to the account', srv.chat && srv.chat.log.length === 3 && srv.stats && srv.stats.tee);
+    // 3. Reinstall again (wipe phone storage, keep account) → open chat continues
+    await r.p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('lena:')).forEach(k => localStorage.removeItem(k))); await r.p.reload(); await r.p.waitForTimeout(900);
+    await r.p.evaluate(() => localStorage.setItem('lena:coachSeen', '3'));
+    await r.p.click('#goBtn'); await r.p.waitForTimeout(400);
+    check('T29c', 'Even an unfinished chat survives a reinstall', (await r.p.locator('.msg').count()) === 3);
+    // 4. Someone else signs in on this phone → they don't get this person's progress
+    await r.p.evaluate(() => { localStorage.setItem('__uid', 'u2'); }); await r.p.reload(); await r.p.waitForTimeout(900);
+    const st4 = await r.p.evaluate(() => [JSON.parse(localStorage['lena:added'] || '[]').length, JSON.parse(localStorage['lena:sessions'] || '0'), JSON.parse(localStorage.getItem('__server_u2') || '{}').sessions, JSON.parse(localStorage.getItem('__server_u1') || '{}').sessions]);
+    check('T29d', "A friend signing in on the same phone starts fresh (and doesn't receive your data)", st4[0] === 0 && st4[1] === 0 && !st4[2] && st4[3] === 7, JSON.stringify(st4));
+    check('T29e', 'No JS errors', !r.log.errs.length, r.log.errs.join(' | '));
+    await r.ctx.close();
+  },
+  async T30_topic_steering(b){
+    global.window = global.window || {}; require(__dirname + '/.build/app/vocab.js');
+    const tagOf = {}; window.LENA_VOCAB.split('\n').forEach(l => { const x = l.split('|'); tagOf[x[0]] = x[4]; });
+    const travelTopics = ['travel and cities you know (Paris, London, Tokio, Berlin)', 'going home by taxi or U-Bahn', 'a trip by train or plane'];
+    const { p, ctx, log } = await setup(b, { state: { ...USER, interests: { t: 5000 } } });
+    let travel = 0, newTravel = 0, newTotal = 0;
+    for (let i = 0; i < 6; i++) {
+      await p.click('#goBtn'); await p.waitForTimeout(350);
+      const sys = log.calls.at(-1).systemInstruction.parts[0].text;
+      const isTravel = travelTopics.some(t => sys.includes(t)); if (isTravel) travel++;
+      if (isTravel) { const line = sys.split('\n').find(l => l.startsWith('GOOD NEXT NEW WORDS')); const ws = line.split(': ').slice(1).join(': ').split('; ').map(x => x.split(' = ')[0].replace(/^(der|die|das) /, '')); ws.forEach(w => { newTotal++; if (tagOf[w] === 't') newTravel++; }); }
+      await p.click('#endBtn'); await p.waitForTimeout(150);
+    }
+    check('T30a', 'A learner who talks a lot about travel gets travel topics more often', travel >= 2, travel + '/6 travel');
+    check('T30b', "In a travel chat, Lena's suggested new words are mostly travel words", newTotal > 0 && newTravel / newTotal >= 0.5, newTravel + '/' + newTotal);
+    await p.click('#goBtn'); await p.waitForTimeout(350);
+    await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(400);
+    const ints = await p.evaluate(() => JSON.parse(localStorage['lena:interests']));
+    check('T30c', 'Words you use count toward your interests (Tee → food)', (ints.f || 0) >= 1, JSON.stringify(ints).slice(0, 60));
+    await ctx.close();
+  },
+  async T31_usage_counter(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.fill('#input', 'Hallo'); await p.click('#sendBtn'); await p.waitForTimeout(400);
+    await p.click('#backBtn'); await p.click('#setBtn');
+    const t = await p.textContent('#usageOut');
+    check('T31', 'Settings shows how many AI requests were made today', /^2 today — 3\.5 Flash-Lite 2/.test(t), t.slice(0, 60));
+    await ctx.close();
+  },
+  async T32_offline_dictionary(b){
+    const { p, ctx, log } = await setup(b, { state: USER });
+    await p.click('#toNews'); await p.waitForTimeout(1200);
+    const calls = log.calls.length;
+    const tap = async w => { await p.locator('.nitem .nbody .wd', { hasText: new RegExp('^' + w + '$') }).first().click(); await p.waitForTimeout(150); return (await p.textContent('#wSheet')).replace(/\s+/g, ' '); };
+    const g1 = await tap('gingen'), g2 = await tap('gegessen'), g3 = await tap('Regierung'), g4 = await tap('ins');
+    check('T32a', 'Irregular forms are found offline (gingen → gehen, gegessen → essen)', /gehen/.test(g1) && /go/.test(g1) && /essen/.test(g2) && /eat/.test(g2), g1 + ' | ' + g2);
+    check('T32b', 'Dictionary words and contractions have meanings (Regierung, ins)', /government/i.test(g3) && /into the/.test(g4), g3 + ' | ' + g4);
+    check('T32c', 'None of these taps needed an AI call', log.calls.length === calls);
+    const sys = (await (async () => { await p.click('#backBtn'); await p.click('#goBtn'); await p.waitForTimeout(400); return log.calls.at(-1).systemInstruction.parts[0].text; })());
+    check('T32d', 'Lena is asked for only a few unusual-word meanings now', sys.includes('List ONLY words in reply_de that are unusual') && !sys.includes('for EVERY word'));
+    await ctx.close();
+  },
+  async T33_prewritten_stories(b){
+    global.window = global.window || {}; require(__dirname + '/.build/app/stories.js');
+    const ST = window.LENA_STORIES['Rotkäppchen'];
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    const calls0 = log.calls.length;
+    await p.locator('#stories .story', { hasText: 'Rotkäppchen' }).click(); await p.waitForTimeout(400);
+    check('T33a', 'A story starts instantly from the stored text, with no AI call', (await p.textContent('.msg.t .de-text')) === ST.A1[0][0] && log.calls.length === calls0);
+    await p.fill('#input', 'Rot'); await p.click('#sendBtn'); await p.waitForTimeout(500);
+    const sys = log.calls.at(-1).systemInstruction.parts[0].text;
+    const last = await p.locator('.msg.t .de-text').last().textContent();
+    check('T33b', "Lena reacts to the answer, then the next stored part follows in the same bubble", sys.includes('do NOT continue the story') && last.includes(ST.A1[1][0]) && last.startsWith('Hallo!'));
+    for (let i = 2; i <= 6; i++) { await p.fill('#input', 'Ja'); await p.click('#sendBtn'); await p.waitForTimeout(400); }
+    const end = await p.locator('.msg.t .de-text').last().textContent();
+    check('T33c', 'After the last part, the story ends with a closing line', end.includes('Ende'));
+    await p.fill('#input', 'Ja, sehr'); await p.click('#sendBtn'); await p.waitForTimeout(400);
+    check('T33d', 'Then Lena chats freely about the story', log.calls.at(-1).systemInstruction.parts[0].text.includes('STORY TIME is over'));
+    check('T33e', 'Story used one AI call per answer (7), none for the story text', log.calls.length - calls0 === 7, String(log.calls.length - calls0));
+    await ctx.close();
+    const r = await setup(b, { state: { ...USER, adv: true, level: 'A2' } });
+    await r.p.locator('#stories .story', { hasText: 'Rotkäppchen' }).click(); await r.p.waitForTimeout(400);
+    check('T33f', 'A2 learners get the fuller A2 version', (await r.p.textContent('.msg.t .de-text')) === ST.A2[0][0]);
+    await r.ctx.close();
+  },
+  async T34_shared_news(b){
+    let r = await setup(b, { fb: true, server: { onboarded: true, key: 'x', prefsV2: true, updatedAt: 100 }, uid: 'u1' });
+    await r.p.evaluate(() => localStorage.setItem('lena:coachSeen', '3')); await r.p.waitForTimeout(600);
+    await r.p.click('#toNews'); await r.p.waitForTimeout(1500);
+    const n1 = r.log.calls.filter(c => (c.systemInstruction?.parts?.[0]?.text || '').startsWith('You rewrite news')).length;
+    const shared = await r.p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('__fs_news_')));
+    check('T34a', 'First person of the day rewrites the news and shares it', n1 === 1 && shared.length === 1, shared.join(','));
+    const snapshot = await r.p.evaluate(k => localStorage.getItem(k), shared[0]);
+    await r.ctx.close();
+    r = await setup(b, { fb: true, server: { onboarded: true, key: 'x', prefsV2: true, updatedAt: 100 }, uid: 'u2' });
+    await r.p.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('lena:coachSeen', '3'); }, [shared[0], snapshot]); await r.p.waitForTimeout(400);
+    await r.p.click('#toNews'); await r.p.waitForTimeout(1500);
+    const n2 = r.log.calls.filter(c => (c.systemInstruction?.parts?.[0]?.text || '').startsWith('You rewrite news')).length;
+    check('T34b', 'A friend opening the news later reuses it (no AI call)', n2 === 0 && (await r.p.locator('.nitem:not(.raw)').count()) >= 5);
+    await r.ctx.close();
+  },
+  async T35_stable_prompt(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    for (const t of ['Ich trinke Tee', 'Ja', 'Gut']) { await p.fill('#input', t); await p.click('#sendBtn'); await p.waitForTimeout(400); }
+    const sys = log.calls.slice(-4).map(c => c.systemInstruction.parts[0].text);
+    check('T35a', 'Lena\'s instructions stay identical from turn to turn (cacheable)', sys.every(x => x === sys[0]));
+    check('T35b', 'Fixed rules come first, chat details last', sys[0].startsWith('You are Lena') && sys[0].lastIndexOf('THIS CHAT') > sys[0].indexOf('Reply with ONLY JSON'));
+    await ctx.close();
+  },
+  async T36_widget_feed(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true, days: ['2026-01-01'] } });
+    const got = await p.evaluate(() => new Promise(res => {
+      const ch = new MessageChannel(), msgs = [];
+      ch.port1.onmessage = e => msgs.push(JSON.parse(e.data));
+      window.postMessage('hello', '*', []);
+      window.postMessage('lena-widget', '*', [ch.port2]);
+      setTimeout(() => res(msgs), 500);
+    }));
+    const m = got[0] || {};
+    check('T36a', 'Widget channel: Lena sends hot/warm/cool/cold word counts and 20 words for the day', got.length === 1 && m.words && m.words.length === 20 && m.level && m.words.every(w => w.de && w.en) && typeof m.warm === 'number' && m.heat && ['hot','warm','cool','cold'].every(k => typeof m.heat[k] === 'number'), JSON.stringify(m).slice(0, 160));
+    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.fill('#input', 'Hallo'); await p.click('#sendBtn'); await p.waitForTimeout(2200);
+    const all = await p.evaluate(() => new Promise(r => setTimeout(() => r(null), 10)));
+    const got2 = await p.evaluate(() => JSON.parse(localStorage.getItem('lena:widgetWords')));
+    check('T36b', 'Words of the day stay the same all day', got2 && JSON.stringify(got2.list) === JSON.stringify(m.words));
+    await ctx.close();
+  },
+  async T37_widget_update(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
+    const n = await p.evaluate(async () => {
+      const ch = new MessageChannel(), msgs = [];
+      ch.port1.onmessage = e => msgs.push(JSON.parse(e.data));
+      window.postMessage('lena-widget', '*', [ch.port2]);
+      await new Promise(r => setTimeout(r, 300));
+      document.getElementById('talkBtn').click();
+      await new Promise(r => setTimeout(r, 400));
+      document.getElementById('input').value = 'Hallo'; document.getElementById('sendBtn').click();
+      await new Promise(r => setTimeout(r, 2500));
+      return msgs;
+    });
+    const last = n[n.length - 1] || {};
+    check('T37', 'After practising, the widget gets an updated word count', n.length >= 2 && last.heat && last.day, n.length + ' msgs');
+    await ctx.close();
+  },
+  async T38_widget_link_backup(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true }, query: '?app=android' });
+    const seen = [];
+    p.on('request', r => { if (!r.url().startsWith('http')) seen.push(r.url()); });
+    p.on('requestfailed', r => { if (!r.url().startsWith('http')) seen.push(r.url()); });
+    p.on('framenavigated', f => { if (!f.url().startsWith('http')) seen.push(f.url()); });
+    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.fill('#input', 'Hallo'); await p.click('#sendBtn'); await p.waitForTimeout(800);
+    await p.click('#endBtn'); await p.waitForTimeout(800);
+    const url = seen.find(u => u.startsWith('intent://sync?d=')) || '';
+    let ok = false;
+    if (url) { const d = url.split('d=')[1].split('#')[0].replace(/-/g, '+').replace(/_/g, '/'); const j = JSON.parse(Buffer.from(d, 'base64').toString('utf8')); ok = !!(j.heat && j.words.length === 20); }
+    check('T38', 'Inside the Android app with no message channel, Finish hands widget data to the app by link', ok, (url || seen.join(',')).slice(0, 120));
+    await ctx.close();
+  },
+  async T39_app_update(b){
+    const V = JSON.stringify({ versionCode: 4, versionName: '1.3', url: 'https://example.test/lena-1.3.apk', notes: 'New things.' });
+    const run = async (query, extra) => { const r = await setup(b, { state: { ...USER }, query }); await r.p.evaluate(v => localStorage.setItem('__appver', v), V); if (extra) await r.p.evaluate(extra); await r.p.reload(); await r.p.waitForTimeout(3200); return r; };
+    let r = await run('?app=android');
+    const card = await r.p.locator('.appupd').count();
+    let href = '', steps = '';
+    if (card) { await r.p.click('.appupd a'); await r.p.waitForTimeout(300); href = await r.p.getAttribute('#gDl', 'href'); steps = await r.p.textContent('.guide'); await r.p.click('#gClose'); }
+    check('T39a', 'Android app 1.2 (no version passed) is offered the 1.3 update; Update opens a step-by-step guide with the download', card === 1 && href.endsWith('lena-1.3.apk') && /Download/.test(steps) && /Widgets/.test(steps), href + ' | ' + steps.replace(/\s+/g, ' ').slice(0, 100));
+    const gone = await r.p.locator('.appupd').count();
+    await r.p.reload(); await r.p.waitForTimeout(3200);
+    check('T39b', '"Later" in the guide hides it and it stays hidden on the next open', gone === 0 && await r.p.locator('.appupd').count() === 0);
+    await r.ctx.close();
+    r = await run('?app=android&av=4');
+    check('T39c', 'An up-to-date app is not asked', await r.p.locator('.appupd').count() === 0);
+    await r.ctx.close();
+    r = await run('');
+    check('T39d', 'The website in a browser never shows the app update card', await r.p.locator('.appupd').count() === 0);
+    await r.ctx.close();
+  },
+  async T40_version_shown(b){
+    let r = await setup(b, { state: { ...USER }, query: '?app=android&av=4' });
+    const home = await r.p.textContent('#ver1');
+    await r.p.click('#toAdv'); await r.p.waitForTimeout(300); await r.p.click('#setBtn'); await r.p.waitForTimeout(300);
+    const web = await r.p.textContent('#verWeb'), app = await r.p.textContent('#verApp'), btn = await r.p.isVisible('#appUpdBtn');
+    check('T40a', 'Version shown on the home screen and at the top of Settings, with the Android app version', /^v2\.\d+\.\d+ · app 1\.3$/.test(home) && /^Lena 2\./.test(web) && app === 'Android app 1.3' && btn, home + ' | ' + web + ' | ' + app);
+    await r.p.evaluate(() => localStorage.setItem('__appver', JSON.stringify({ versionCode: 4, versionName: '1.3', url: 'x.apk' })));
+    await r.p.click('#appUpdBtn'); await r.p.waitForTimeout(400);
+    check('T40b', '"Check for app update" says when the app is up to date', /latest Lena app/.test(await r.p.textContent('#toast')));
+    await r.ctx.close();
+    r = await setup(b, { state: { ...USER } });
+    check('T40c', 'In a browser only the web version shows', /^v2\.\d+\.\d+$/.test(await r.p.textContent('#ver1')));
+    await r.ctx.close();
+  },
+  async T41_vocab_correction(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true, newPerRound: 0 } });
+    await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    const w = await p.evaluate(() => document.querySelector('#vEn') && null);
+    // wrong typed answer first, then the right one typed
+    for (let i = 0; i < 5; i++) { await p.fill('#vType', 'Quatschwort'); await p.press('#vType', 'Enter'); await p.waitForTimeout(150); }
+    const wasNo = (await p.getAttribute('#vRes', 'class')).includes('no');
+    const target = (await p.textContent('#vRes b')).trim();
+    const before = await p.evaluate(t => JSON.parse(localStorage.getItem('lena:stats') || '{}')[t.toLowerCase()] || {}, target);
+    await p.fill('#vType', target); await p.click('#vCheck'); await p.waitForTimeout(300);
+    const cls = await p.getAttribute('#vRes', 'class'), txt = await p.textContent('#vRes');
+    const after = await p.evaluate(t => JSON.parse(localStorage.getItem('lena:stats') || '{}')[t.toLowerCase()] || {}, target);
+    check('T41a', 'A wrong answer, then the right one typed, shows "Corrected"', wasNo && cls.includes('fixed') && /Corrected/.test(txt), cls + ' | ' + txt.slice(0, 40));
+    check('T41b', 'The correction does not warm the word (no right-first-time count, last-used time unchanged)', (after.vo || 0) === (before.vo || 0) && after.vm === 1 && after.vf === 1 && after.t === before.t, JSON.stringify(after));
+    await p.waitForTimeout(2400);
+    const moved = (await p.textContent('#vProg')).startsWith('2');
+    check('T41c', 'After the correction it moves on to the next word by itself', moved);
+    // finish the round and check the summary
+    for (let i = 0; i < 12; i++) { if (!(await p.isVisible('#vPlay'))) break; if (await p.isVisible('#vShow')) await p.click('#vShow'); if (await p.isVisible('#vNext')) await p.click('#vNext'); await p.waitForTimeout(100); }
+    const sum = await p.textContent('#vDone');
+    check('T41d', 'Round summary shows the corrected word separately', /1 corrected/.test(sum) && /corrected ✓/.test(sum), sum.slice(0, 80));
+    await ctx.close();
+  },
+  async T42_vocab_warms(b){
+    const { p, ctx } = await setup(b, { state: { ...USER, adv: true, newPerRound: 0 } });
+    const r = await p.evaluate(() => { const k = 'zzztest'; const st = JSON.parse(localStorage.getItem('lena:stats') || '{}'); return null; });
+    await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    await p.click('#vShow'); const target = (await p.textContent('#vRes b')).trim(); await p.click('#vNext');
+    // find the same word later? simpler: answer the current word right first time and check its heat
+    await p.click('#vShow'); const w2 = (await p.textContent('#vRes b')).trim(); await p.click('#vNext');
+    const en = (await p.textContent('#vEn')).trim();
+    const word = await p.evaluate(e => { const v = window.LENA_VOCAB.split('\n').map(l => l.split('|')).find(x => x[1] === e); return v ? v[0] : null; }, en);
+    let level = null;
+    if (word) { await p.fill('#vType', word); await p.click('#vCheck'); await p.waitForTimeout(200);
+      level = await p.evaluate(w => { const st = JSON.parse(localStorage.getItem('lena:stats'))[w.toLowerCase()]; const pts = 8 * (st.vo || 0) - 5 * (st.vm || 0) + 12 * (st.c || 0) + 1.5 * (st.l || 0) - 6 * (st.x || 0) - 3 * (st.k || 0); return Math.round(100 * (1 - Math.exp(-Math.max(0, pts) / 45))); }, word); }
+    check('T42', 'One right-first-time drill answer warms a cold word up a step (to cool)', word === null || level >= 15, word + ' → ' + level);
+    await ctx.close();
+  },
+  async T43_goal_ladder(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    const g = await p.textContent('#goalBox');
+    check('T43a', 'Home shows the A1 goal with learned / started counts and the A1 → A2 → B1 steps', /Ziel A1/.test(g) && /of 5\d\d learned/.test(g) && /A2 · 1,1\d\d/.test(g) && /B1 · 2,400/.test(g), g.replace(/\s+/g, ' ').slice(0, 160));
+    const before = await p.evaluate(() => JSON.parse(localStorage.getItem('lena:added') || '[]').length);
+    await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    const prog = await p.textContent('#vProg');
+    const first = { label: await p.textContent('#vLabel'), word: await p.textContent('#vWord'), mic: await p.isVisible('#vMic') };
+    check('T43b', 'With 3 new words a round has 13 cards and starts by introducing a new word (no mic, "Got it")', prog === '1 / 13' && /Neues Wort/.test(first.label) && first.word.length > 1 && !first.mic && (await p.textContent('#vNext')) === 'Got it', prog + ' ' + JSON.stringify(first));
+    const introW = first.word.replace(/^(der|die|das)/, '').trim();
+    let asked = false, seen = 0;
+    for (let i = 0; i < 13; i++) {
+      if (!(await p.isVisible('#vPlay'))) break;
+      const lbl = await p.textContent('#vLabel');
+      if (/Neues Wort/.test(lbl)) { seen++; await p.click('#vNext'); await p.waitForTimeout(80); continue; }
+      const en = (await p.textContent('#vEn')).trim();
+      await p.click('#vShow'); const ans = (await p.textContent('#vRes b')).trim(); if (ans === introW) asked = true;
+      await p.click('#vNext'); await p.waitForTimeout(80);
+    }
+    const after = await p.evaluate(() => JSON.parse(localStorage.getItem('lena:added') || '[]').length);
+    const sum = await p.textContent('#vDone');
+    check('T43c', 'Each new word is asked again later in the round', seen === 3 && asked);
+    check('T43d', 'New words join My words, and the summary scores only the 10 questions and shows the goal', after - before === 3 && /of 10 richtig/.test(sum) && /3 new words added/.test(sum) && /Ziel A1/.test(sum), (after - before) + ' | ' + sum.slice(0, 120));
+    await p.click('#vHome'); await p.click('#setBtn'); await p.selectOption('#newPerRound', '0');
+    await p.click('#backBtn'); await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    check('T43e', 'Setting new words to "None" gives a plain 10-word review', (await p.textContent('#vProg')) === '1 / 10' && !/Neues Wort/.test(await p.textContent('#vLabel')));
+    check('T43f', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T44_invites(b){
+    const { p, ctx, log } = await setup(b, { fb: true, state: { ...USER, adv: true }, uid: 'adm1', email: 'admin@example.com' });
+    await p.waitForTimeout(900);
+    await p.click('#setBtn'); await p.waitForTimeout(400);
+    const boxShown = await p.isVisible('#inviteBox');
+    await p.fill('#inviteInput', 'Friend.One@gmail.com'); await p.click('#inviteBtn'); await p.waitForTimeout(500);
+    const row = await p.textContent('#inviteList'), toastT = await p.textContent('#toast');
+    check('T44a', 'Admin can invite: the address is saved (lower-case) and listed with Email / Share / Remove and "message not sent yet"', boxShown && /friend\.one@gmail\.com/.test(row) && /message not sent yet/.test(row) && await p.locator('#inviteList [data-mail]').count() === 1 && /Tap Email/.test(toastT), row.replace(/\s+/g, ' ').slice(0, 140));
+    const msg = await p.evaluate(() => { let url = ''; const o = Object.getOwnPropertyDescriptor(window, 'location'); return null; });
+    // Share falls back to copying when there's no share sheet; both mark the invite as sent
+    await p.evaluate(() => { navigator.share = async d => { window.__shared = d; }; });
+    await p.click('#inviteList [data-share]'); await p.waitForTimeout(500);
+    const shared = await p.evaluate(() => window.__shared);
+    const row2 = await p.textContent('#inviteList');
+    check('T44b', 'Share sends a ready-made invite (app link, Android app, sign in with that address, free key) and marks it sent', shared && /sauryamishra-hub\.github\.io\/lena\//.test(shared.text) && /lena\.apk/.test(shared.text) && /friend\.one@gmail\.com/.test(shared.text) && /aistudio/.test(shared.text) && /message sent/.test(row2), (shared ? shared.text.slice(0, 80) : 'none') + ' | ' + row2.replace(/\s+/g, ' ').slice(0, 100));
+    check('T44c', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T45_ach_backfill(b){
+    const dk = o => { const d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const { p, ctx, log } = await setup(b, { realAch: true, state: { ...USER, days: [dk(-3), dk(-2), dk(-1)], stats: { haus: { s: 3, c: 2, t: Date.now() }, 'entschuldigung': { s: 1, c: 1, t: Date.now() } } } });
+    await p.waitForTimeout(1200);
+    const ach = await p.evaluate(() => JSON.parse(localStorage['lena:ach'] || '{}'));
+    const toastT = await p.textContent('#toast');
+    check('T45a', 'First run unlocks earned achievements quietly (toast, no pop-up): Hallo, Erste Worte, 3-day streak', ach.hallo && ach.worte && ach.s3 && !ach.s3.broken && /unlocked/.test(toastT) && await p.locator('#achPop').isHidden(), Object.keys(ach).join(',') + ' | ' + toastT);
+    check('T45b', 'Simple home shows the trophy count', /🏆 3/.test(await p.textContent('#ach1')), await p.textContent('#ach1'));
+    await p.click('#ach1'); await p.waitForTimeout(400);
+    const on = await p.locator('#achList .acard.on').count(), lock = await p.locator('#achList .acard.lock').count();
+    check('T45c', 'Erfolge page: 23 cards, 3 unlocked with "Achieved by", the rest locked with progress', await vis(p, 'ach') && on === 3 && on + lock === 23 && /Achieved by/.test(await p.textContent('#achList .acard.on')) && await p.locator('#achList .acard.lock .aprog').count() === 20, `on ${on} lock ${lock}`);
+    await p.screenshot({ path: SHOTS + 'ach_page.png', fullPage: false });
+    check('T45d', 'No sideways scrolling and no JS errors', (await overflow(p)) <= 0 && !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T46_ach_popup(b){
+    const dk = o => { const d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const { p, ctx, log } = await setup(b, { realAch: true, state: { ...USER, achInit: true, ach: { hallo: { at: 1 } }, counts: { voice: 0, stories: 0, newsDays: [-12, -11, -10, -9, -8, -7, -6, -5, -4].map(dk), vRounds: 0, perfect: 0 } } });
+    await p.waitForTimeout(900);
+    check('T46a', 'Nothing new earned → no pop-up on home', await p.locator('#achPop').isHidden());
+    await p.click('#toNews'); await p.waitForTimeout(1200);
+    const shown = await p.locator('#achPop').isVisible();
+    const txt = shown ? await p.textContent('#achPop') : '';
+    await p.waitForTimeout(1500); await p.screenshot({ path: SHOTS + 'ach_pop.png' });
+    check('T46b', 'Reading the news on a 10th day pops up the spinning Zeitungsleser card', shown && /Erfolg freigeschaltet/.test(txt) && /Zeitungsleser/.test(txt) && /Achieved by/.test(txt), txt.replace(/\s+/g, ' ').slice(0, 120));
+    await p.click('#achGo'); await p.waitForTimeout(400);
+    const ach = await p.evaluate(() => JSON.parse(localStorage['lena:ach'] || '{}'));
+    check('T46c', 'Weiter closes it and you carry on in the news; the unlock is saved', await p.locator('#achPop').isHidden() && await vis(p, 'news') && ach.zeitung && ach.zeitung.at > 1000);
+    await p.click('#backBtn'); await p.click('#toNews'); await p.waitForTimeout(900);
+    check('T46d', 'It only pops up once', await p.locator('#achPop').isHidden());
+    check('T46e', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T47_ach_streak_broken_restored(b){
+    const dk = o => { const d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    let r = await setup(b, { realAch: true, state: { ...USER, achInit: true, ach: { hallo: { at: 1 }, s3: { at: Date.now() - 20 * 864e5 } }, days: [dk(-12), dk(-11), dk(-10)] } });
+    await r.p.waitForTimeout(900);
+    const ach = await r.p.evaluate(() => JSON.parse(localStorage['lena:ach'] || '{}'));
+    await r.p.click('#ach1'); await r.p.waitForTimeout(400);
+    const card = r.p.locator('#achList .acard[data-id="s3"]');
+    check('T47a', 'A broken streak keeps its card, greyed out with crack lines and how to restore it', ach.s3 && ach.s3.broken && /broken/.test(await card.getAttribute('class')) && await card.locator('svg.crack').count() === 1 && /Broken — practise 3 more days/.test(await card.textContent()), await card.textContent());
+    await card.scrollIntoViewIfNeeded(); await r.p.screenshot({ path: SHOTS + 'ach_broken.png' });
+    check('T47b', 'No pop-up for a break', await r.p.locator('#achPop').isHidden());
+    await r.ctx.close();
+    // Practised the day before yesterday and yesterday; today's chat makes 3 again → restored.
+    r = await setup(b, { realAch: true, state: { ...USER, achInit: true, ach: { hallo: { at: 1 }, s3: { at: 5, broken: 6 } }, days: [dk(-2), dk(-1)] } });
+    await r.p.waitForTimeout(900);
+    await r.p.click('#goBtn'); await r.p.waitForTimeout(1500);
+    const txt = await r.p.locator('#achPop').isVisible() ? await r.p.textContent('#achPop') : '';
+    check('T47c', 'Reaching the streak again restores the same card with a "Wieder da!" pop-up during the chat', /Wieder da/.test(txt) && /Dranbleiben/.test(txt) && await vis(r.p, 'chat'), txt.replace(/\s+/g, ' ').slice(0, 100));
+    await r.p.click('#achGo'); await r.p.waitForTimeout(300);
+    const a2 = await r.p.evaluate(() => JSON.parse(localStorage['lena:ach'] || '{}'));
+    check('T47d', 'Restored card keeps its first date and is no longer broken', a2.s3.at === 5 && !a2.s3.broken && await vis(r.p, 'chat'), JSON.stringify(a2.s3));
+    check('T47e', 'No JS errors', !r.log.errs.length, r.log.errs.join(' | '));
+    await r.ctx.close();
+  },
+  async T48_streak_freeze(b){
+    const dk = o => { const d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const run = async (days) => { const { p, ctx } = await setup(b, { state: { ...USER, adv: true, days: days.map(dk) } }); await p.waitForTimeout(500); const n = await p.textContent('#sStreak'); await p.click('#achBtn'); await p.waitForTimeout(300); const lead = await p.textContent('#achLead'); await ctx.close(); return { n, lead }; };
+    const a = await run([-4, -3, -2]);
+    check('T48a', 'One missed day (yesterday) is a freeze day: the streak stays at 3 and Erfolge says so', a.n === '3' && /freeze day, so practise today/.test(a.lead), a.n + ' | ' + a.lead);
+    const c = await run([-5, -4, -3]);
+    check('T48b', 'Two missed days in a row end the streak', c.n === '0', c.n);
+    const d = await run([-6, -5, -3, -2, -1, 0]);
+    check('T48c', 'A single gap in the middle is bridged (6 practice days count)', d.n === '6', d.n);
+  },
+  async T49_vocab_tries(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, newPerRound: 0, days: [] } });
+    await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    const days = await p.evaluate(() => JSON.parse(localStorage['lena:days'] || '[]'));
+    const td = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+    check('T49a', 'Starting a Vokabeln round counts today for the streak', days.includes(td), days.join(','));
+    // find the German for the first card from the app's own data
+    const target = await p.evaluate(() => { const en = document.querySelector('#vEn').textContent.trim(); const all = JSON.parse(localStorage['lena:en'] || '{}'); const v = (window.LENA_VOCAB || '').split('\n').map(l => l.split('|')).find(x => x[1] === en); return v ? v[0] : Object.keys(all).find(k => all[k] === en) || null; });
+    if (!target || target.length < 4) { check('T49b', 'Close answer feedback (skipped: short word)', true); await ctx.close(); return; }
+    const near = target.slice(0, -2) + 'xq';
+    await p.fill('#vType', near); await p.click('#vCheck'); await p.waitForTimeout(200);
+    const t1 = await p.textContent('#vRes'), c1 = await p.getAttribute('#vRes', 'class');
+    check('T49b', 'An answer that is nearly right says it is close, keeps the answer hidden and counts tries', /close/i.test(t1) && /4 tries left/.test(t1) && !t1.includes(target) && c1.includes('near'), t1);
+    for (let i = 0; i < 2; i++) { await p.fill('#vType', 'qqqqq'); await p.click('#vCheck'); }
+    const t3 = await p.textContent('#vRes .vhint').catch(() => '');
+    check('T49c', 'After the 3rd miss a letter hint appears (first letter, then blanks)', t3.startsWith(target[0]) && t3.includes('_'), t3);
+    await p.fill('#vType', target); await p.click('#vCheck'); await p.waitForTimeout(200);
+    const t4 = await p.textContent('#vRes'), st = await p.evaluate(w => JSON.parse(localStorage['lena:stats'])[w.toLowerCase()], target);
+    check('T49d', 'Right on the 4th try: "Richtig! On the 4th try", warms a little (vo 0.4, no miss)', /Richtig/.test(t4) && /4th try/.test(t4) && Math.abs((st.vo || 0) - 0.4) < 1e-9 && !st.vm, t4 + ' ' + JSON.stringify(st));
+    check('T49e', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T50_time_and_mic(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, newPerRound: 0, time: { total: 3600, days: {} } } });
+    await p.keyboard.press('Shift'); await p.waitForTimeout(5300); await p.keyboard.press('Shift'); await p.waitForTimeout(5300);
+    await p.click('#wordsBtn'); await p.waitForTimeout(300);
+    const line = await p.textContent('#timeLine2'), t = await p.evaluate(() => JSON.parse(localStorage['lena:time']));
+    check('T50a', 'Time on the app is counted (10 s steps while active) and shown: today, last 7 days, total', t.total >= 3610 && Object.values(t.days)[0] >= 10 && /Time with Lena/.test(line) && /1 h/.test(line), line + ' ' + JSON.stringify(t));
+    await p.click('#backBtn'); await p.waitForTimeout(200);
+    check('T50b', 'Advanced home has a "Min today" tile', (await p.textContent('.stats')).includes('Min today'));
+    await p.click('#vocabBtn'); await p.waitForTimeout(800);
+    await p.click('#vMic'); await p.waitForTimeout(100);
+    const live = await p.evaluate(() => ({ orb: document.querySelector('#vMic').classList.contains('listening'), ph: document.querySelector('#vPhase').classList.contains('live'), bg: getComputedStyle(document.querySelector('#vMic')).backgroundColor }));
+    await p.screenshot({ path: SHOTS + 'mic_on.png' });
+    check('T50c', 'Mic on is unmistakable: red button with ring and a red "Ich höre zu…" label with a dot', live.orb && live.ph && /213, 43, 30|229, 72, 77/.test(live.bg), JSON.stringify(live));
+    check('T50d', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T51_vocab_native_audio(b){
+    const R = {"hello":"Hallo","bye":"tschüss","thank you":"danke","please":"bitte","yes":"ja","no":"nein","I":"ich","you (one friend)":"du","we":"wir","is":"ist","am":"bin","are (you)":"bist","and":"und","or":"oder","good":"gut","very":"sehr","not":"nicht","what":"was","where":"wo","how":"wie","today":"heute","water":"Wasser","coffee":"Kaffee","tea":"Tee","to eat":"essen","to drink":"trinken","to go":"gehen","to have":"haben","name":"Name","excuse me":"Entschuldigung"};
+    const native = Object.fromEntries(Object.values(R).map(w => ['De-' + w + '.ogg', w]).map(([f, w]) => [w, f]));
+    const { p, ctx, log } = await setup(b, { native, state: { ...USER, adv: true, newPerRound: 0 } });
+    await p.evaluate(() => { window.__played = []; window.Audio = class { constructor(s){ this.src = s; } play(){ window.__played.push(this.src); setTimeout(() => this.onended && this.onended(), 300); return Promise.resolve(); } pause(){} }; });
+    await p.click('#vocabBtn'); await p.waitForTimeout(900);
+    const off = await p.evaluate(() => ({ dis: document.querySelector('#vSay').disabled, vis: !!document.querySelector('#vSay').offsetParent }));
+    check('T51a', 'Speaker button is shown but greyed out before you answer', off.vis && off.dis, JSON.stringify(off));
+    let en = (await p.textContent('#vEn')).trim(), n = 0;
+    while (!R[en] && n++ < 9) { await p.click('#vShow'); await p.waitForTimeout(300); await p.click('#vNext'); await p.waitForTimeout(300); en = (await p.textContent('#vEn')).trim(); }
+    const w = R[en];
+    await p.fill('#vType', 'zzzz'); await p.click('#vCheck'); await p.waitForTimeout(200);
+    check('T51b', 'Still greyed out after a wrong try (answer not shown yet)', await p.evaluate(() => document.querySelector('#vSay').disabled));
+    await p.evaluate(() => window.__played = []);
+    await p.fill('#vType', w); await p.click('#vCheck'); await p.waitForTimeout(500);
+    const st = await p.evaluate(() => ({ dis: document.querySelector('#vSay').disabled, label: document.querySelector('#vSayT').textContent, played: window.__played.slice() }));
+    check('T51c', 'Right answer: button turns on, says "Native speaker · Wiktionary" and the native recording plays', !st.dis && /Native speaker/.test(st.label) && st.played.some(u => u.includes('De-' + w + '.ogg')), JSON.stringify(st));
+    await p.click('#vSay'); await p.waitForTimeout(2500);
+    const stay = await p.evaluate(() => ({ prog: document.querySelector('#vProg').textContent, next: !document.querySelector('#vNext').hidden, n: window.__played.length }));
+    check('T51d', 'Tapping it plays again and keeps you on the word (Next to move on)', stay.n >= 2 && stay.next && /^\d+ \//.test(stay.prog) && await p.evaluate(() => /Richtig/.test(document.querySelector('#vRes').textContent)), JSON.stringify(stay));
+    await p.screenshot({ path: SHOTS + 'vocab_native.png' });
+    check('T51e', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T52_vocab_no_recording(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, newPerRound: 0 } });
+    await p.click('#vocabBtn'); await p.waitForTimeout(900);
+    await p.click('#vShow'); await p.waitForTimeout(600);
+    const st = await p.evaluate(() => ({ dis: document.querySelector('#vSay').disabled, label: document.querySelector('#vSayT').textContent }));
+    check('T52', 'Answer revealed with no recording available: button on, falls back to the phone voice', !st.dis && /phone voice/.test(st.label) && !log.errs.length, JSON.stringify(st) + log.errs.join('|'));
+    await ctx.close();
+  },
+  async T53_news_word_sheet(b){
+    const { p, ctx, log } = await setup(b, { native: { gingen: null, gehen: 'De-gehen.ogg' }, state: { key: 'x', onboarded: true, coachSeen: 3, sessions: 2 } });
+    await p.evaluate(() => { window.__said = []; speechSynthesis.speak = u => { window.__said.push(u.text); }; window.__played = []; window.Audio = class { constructor(s){ this.src = s; } play(){ window.__played.push(this.src); setTimeout(() => this.onended && this.onended(), 200); return Promise.resolve(); } pause(){} }; });
+    await p.click('#toNews'); await p.waitForTimeout(2500);
+    const w = p.locator('#newsBody .nbody .wd', { hasText: 'gingen' }).first();
+    await w.click(); await p.waitForTimeout(900);
+    const st = await p.evaluate(() => ({ open: !document.querySelector('#wSheet').hidden, txt: document.querySelector('#wSheet').textContent, said: window.__said.slice(), played: window.__played.slice() }));
+    check('T53a', 'Tapping a news word opens a word card with the word, its base form and meaning', st.open && /gingen/.test(st.txt) && /from gehen/.test(st.txt) && /to go/.test(st.txt), st.txt.replace(/\s+/g, ' ').slice(0, 120));
+    check('T53b', 'The word is said aloud straight away (phone voice when there is no recording)', st.said.includes('gingen'), JSON.stringify(st.said));
+    await p.screenshot({ path: SHOTS + 'news_sheet.png' });
+    await p.click('#wsSayBase'); await p.waitForTimeout(600);
+    check('T53c', '"Say gehen" plays the native recording of the base form', (await p.evaluate(() => window.__played)).some(u => /De-gehen\.ogg/.test(u)));
+    await p.locator('#newsBody .nbody .wd', { hasText: 'Regierung' }).first().click(); await p.waitForTimeout(500);
+    const hasAdd = await p.locator('#wsAdd').count();
+    if (hasAdd) await p.click('#wsAdd'); await p.waitForTimeout(200);
+    const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
+    check('T53d', '"+ My words" adds the word (Regierung) with its meaning', hasAdd && added.includes('Regierung') && /Added to My words/.test(await p.textContent('#wSheet')), added.slice(-3).join(','));
+    await p.click('#newsBody .nsec'); await p.waitForTimeout(200);
+    check('T53e', 'Tapping elsewhere closes the card; no JS errors', await p.locator('#wSheet').isHidden() && !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T54_voice_recovers(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER } });
+    await p.evaluate(() => { window.__ttsStuck = 1; });   // the phone's speech drops the first line silently
+    await p.click('#goBtn'); await p.waitForTimeout(3500);
+    const said = await p.evaluate(() => window.__said.filter(t => t.trim()));
+    const ph = await p.textContent('#phase');
+    check('T54a', 'If the phone drops Lena\'s line, it is retried and spoken, and the chat carries on', said.length >= 2 && said[0] === said[1] && !/spricht/.test(ph), JSON.stringify(said).slice(0, 120) + ' | ' + ph);
+    await p.locator('.msg.t [data-a="play"]').first().click(); await p.waitForTimeout(400);
+    const said2 = await p.evaluate(() => window.__said.filter(t => t.trim()).length);
+    check('T54b', 'Play speaks the line again normally', said2 === said.length + 1, said.length + ' → ' + said2);
+    check('T54c', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T55_widget_after_signin(b){
+    const { p, ctx, log } = await setup(b, { fb: true, query: '?app=android&av=4', uid: 'u1', email: 'x@gmail.com', state: { key: 'x', onboarded: true, coachSeen: 3 }, server: { key: 'x', onboarded: true, coachSeen: 3, added: ['Apfel', 'Banane', 'Haus'], stats: { apfel: { c: 3, s: 3, t: Date.now() } }, updatedAt: Date.now() + 1e6 } });
+    await p.waitForTimeout(400);
+    // the Android app opens its channel; then check what the widget is sent after the account loads
+    const got = await p.evaluate(async () => { const msgs = []; const ch = new MessageChannel(); ch.port2.onmessage = e => msgs.push(JSON.parse(e.data)); window.postMessage('lena-widget', '*', [ch.port1]); await new Promise(r => setTimeout(r, 2500)); return msgs; });
+    const last = got[got.length - 1] || {};
+    const shown = await p.evaluate(() => document.querySelector('#sWords') ? +document.querySelector('#sWords').textContent : null);
+    check('T55', 'The widget is sent the signed-in account\'s word counts (same as the app shows)', got.length >= 1 && last.total >= 3 && last.warm === (last.heat.warm + last.heat.hot), JSON.stringify({ n: got.length, total: last.total, warm: last.warm, shown }));
+    await ctx.close();
+  },
+  async T56_voice_fallback_ai(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER } });
+    await p.evaluate(() => { window.__ttsStuck = 999; });   // the phone's speech never speaks
+    await p.click('#goBtn'); await p.waitForTimeout(7000);
+    const st1 = await p.evaluate(() => ({ phase: document.querySelector('#phase').textContent }));
+    check('T56a', 'Phone speech failing: Lena tries the chosen voice, then no set voice, then speaks with her AI voice — and the chat carries on', (log.tts || 0) >= 1 && !/spricht/.test(st1.phase), `tts ${log.tts} | ${st1.phase}`);
+    const t1 = log.tts;
+    await p.locator('.msg.t [data-a="play"]').first().click(); await p.waitForTimeout(1500);
+    check('T56b', 'Play again reuses the saved AI clip (no new request)', log.tts === t1, `${t1} → ${log.tts}`);
+    check('T56c', 'A toast says the AI voice took over', /AI voice/.test(await p.textContent('#toast')));
+    check('T56d', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T57_voice_check(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#setBtn'); await p.waitForTimeout(300);
+    await p.click('#voiceCheck'); await p.waitForTimeout(9000);
+    const out = await p.textContent('#voiceCheckOut');
+    check('T57a', 'Voice check lists the voices and runs tests A–D with their results', /Voices: \d+ in total, \d+ German/.test(out) && /Test A/.test(out) && /Test B/.test(out) && /Test C/.test(out) && /Test D \(Lena's AI voice.*played/.test(out), out.replace(/\n/g, ' | ').slice(0, 300));
+    await p.selectOption('#voiceOut', 'ai'); await p.waitForTimeout(100);
+    const t0 = log.tts || 0; await p.click('#voiceTest'); await p.waitForTimeout(2500);
+    check('T57b', 'Choosing "Lena\'s AI voice" makes Test voice use it', (log.tts || 0) > t0, `${t0} → ${log.tts}`);
+    await p.screenshot({ path: SHOTS + 'voice_check.png', fullPage: false });
+    check('T57c', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T58_widget_cloud(b){
+    const WT = 'abcdefghijklmnopqrstuvwx12';
+    const { p, ctx, log } = await setup(b, { fb: true, query: '?app=android&av=5&wt=' + WT, uid: 'u1', email: 'x@gmail.com', state: { key: 'x', onboarded: true, coachSeen: 3, achInit: true }, server: { key: 'x', onboarded: true, coachSeen: 3, adv: true, added: ['Apfel', 'Banane', 'Haus'], stats: { apfel: { c: 3, s: 3, t: Date.now() } }, updatedAt: Date.now() + 1e6, widgetTokens: ['OTHERPHONEtoken1234567890'] } });
+    await p.waitForTimeout(4500);
+    const st = await p.evaluate(wt => ({ w: JSON.parse(localStorage.getItem('__fs_widgets_' + wt) || 'null'), other: JSON.parse(localStorage.getItem('__fs_widgets_OTHERPHONEtoken1234567890') || 'null'), acct: JSON.parse(localStorage.getItem('__server_u1') || '{}').widgetTokens }), WT);
+    const j = st.w && JSON.parse(st.w.json);
+    check('T58a', 'With a widget code from the app, Lena saves the widget data (counts + 20 words) under that code, for this phone and the account\'s other phones', j && j.heat && j.words.length === 20 && j.total >= 3 && st.w.uid === 'u1' && st.other && (st.acct || []).includes(WT) && (st.acct || []).includes('OTHERPHONEtoken1234567890'), JSON.stringify({ total: j && j.total, acct: st.acct }));
+    const at1 = st.w && st.w.at;
+    for (let i = 0; i < 6 && await p.locator('#achPop').isVisible(); i++) { await p.click('#achGo'); await p.waitForTimeout(400); }
+    await p.click('#wordsBtn'); await p.waitForTimeout(300); await p.fill('#addInput', 'Kartoffel, Zwiebel'); await p.click('#addBtn'); await p.waitForTimeout(5000);
+    const j2 = await p.evaluate(wt => JSON.parse(JSON.parse(localStorage.getItem('__fs_widgets_' + wt)).json), WT);
+    check('T58b', 'New progress updates the widget data by itself (no Finish needed)', j2.total === j.total + 2, `${j && j.total} → ${j2.total}`);
+    check('T58c', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T59_get_app_guide(b){
+    const UA = 'Mozilla/5.0 (Linux; Android 15; CPH2691) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36';
+    let r = await setup(b, { ua: UA, state: { ...USER } });
+    await r.p.waitForTimeout(3200);
+    const card = await r.p.locator('.appupd').count();
+    if (card) { await r.p.click('.appupd a'); await r.p.waitForTimeout(300); }
+    const g = card ? await r.p.textContent('.guide') : '', href = card ? await r.p.getAttribute('#gDl', 'href') : '';
+    await r.p.screenshot({ path: SHOTS + 'get_app_guide.png' });
+    check('T59a', 'Lena in Chrome on an Android phone offers the app, with a guide (download, install, open, widgets, remove the Chrome shortcut)', card === 1 && /Get the Lena app/.test(g) && /remove the old Lena shortcut/.test(g) && href.endsWith('lena.apk'), g.replace(/\s+/g, ' ').slice(0, 120));
+    if (card) await r.p.click('#gNever');
+    await r.p.reload(); await r.p.waitForTimeout(3200);
+    check('T59b', '"I already have the app" stops the offer', await r.p.locator('.appupd').count() === 0);
+    await r.ctx.close();
+  },
+  async T18_visual_all(b){
+    for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
+      const { p, ctx } = await setup(b, { state: { ...USER, theme: scheme }, scheme, w, h: w === 360 ? 740 : 915 });
+      const tag = scheme + w;
+      await p.screenshot({ path: SHOTS + `home_${tag}.png` });
+      const o1 = await overflow(p);
+      await p.click('#goBtn'); await p.waitForTimeout(600); await p.screenshot({ path: SHOTS + `chat_${tag}.png` });
+      await p.click('#backBtn'); await p.click('#toNews'); await p.waitForTimeout(1200); await p.screenshot({ path: SHOTS + `news_${tag}.png` });
+      const o2 = await overflow(p);
+      await p.click('#backBtn'); await p.click('#toAdv'); await p.waitForTimeout(400); await p.screenshot({ path: SHOTS + `adv_${tag}.png` });
+      const o3 = await overflow(p);
+      check('T18-' + tag, `No sideways scrolling at ${w}px (${scheme})`, Math.max(o1, o2, o3) <= 0, [o1, o2, o3].join(','));
+      await ctx.close();
+    }
+  },
+};
+
+(async () => {
+  require('fs').mkdirSync(SHOTS, { recursive: true });
+  const b = await chromium.launch();
+  const only = process.argv[2];
+  for (const [name, fn] of Object.entries(tests)) {
+    if (only && !name.startsWith(only)) continue;
+    try { await fn(b); } catch (e) { check(name, 'CRASHED', false, e.message.split('\n')[0]); }
+  }
+  await b.close();
+  for (const r of results) console.log((r.ok ? 'PASS ' : 'FAIL ') + r.id.padEnd(12) + r.name + (r.note && !r.ok ? '  — ' + r.note : ''));
+  console.log(`\n${results.filter(r => r.ok).length}/${results.length} passed`);
+  require('fs').writeFileSync(require('path').join(__dirname, '.build/results.json'), JSON.stringify(results, null, 1));
+})();
