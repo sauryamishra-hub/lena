@@ -728,7 +728,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.1";
+const VERSION = "2.7.2";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -907,7 +907,7 @@ function show(v, title){
   $("advBtn").hidden = !isHome;
   $("advBtn").classList.toggle("on", S.adv); $("advBtn").setAttribute("aria-pressed", String(S.adv));
   $("title").textContent = title || "Lena";
-  if (isHome) { renderHome(); if (!achReady) { achReady = true; achSoon(); } }
+  if (isHome) { renderHome(); if (!achReady) { achReady = true; achSoon(); } reloadIfQuiet(); }
   animateIn($(v), v === "chat" ? $("composer") : null);
 }
 // Screens slide in from the side you swiped toward; everything else fades in.
@@ -2682,7 +2682,25 @@ $("inviteList").onclick = async e => {
   loadInvites();
 };
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// Updates: look for a new version whenever Lena comes back to the front (the Android app resumes the old page
+// instead of reloading it), and every 30 minutes. When a new version has taken over, reload at a quiet moment:
+// right away on a home screen, otherwise the next time you go home. A chat is never cut off.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60e3);
+  }).catch(() => {});
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) { hadController = true; return; } // first install, not an update
+    reloadIfQuiet.ready = true; reloadIfQuiet();
+  });
+}
+function reloadIfQuiet(){
+  if (!reloadIfQuiet.ready || reloadIfQuiet.done) return;
+  if (current !== "home" && current !== "simple") return;
+  reloadIfQuiet.done = true; saveTime(); location.reload();
+}
 let coachTried = false;
 const coachObs = setInterval(() => { if (current === "simple" && !coachTried) { coachTried = true; clearInterval(coachObs); setTimeout(maybeCoach, 600); } }, 400);
 boot();
