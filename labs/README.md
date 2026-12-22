@@ -15,3 +15,24 @@ and do the free limits hold?
   each way with the paid-tier price, and how often the mood tool fired. "Copy results" copies the stats and the
   recent event log.
 - Plumbing check with a fake Live server and microphone: `node tests/voice-lab.js`.
+
+## scene.html: scripted scenes with no AI while playing
+A scripted Pre-A1 conversation ("Hallo im Nachtzug", about 3 minutes): hallo → ich heiße → wie geht's → Kaffee
+oder Tee → danke → tschüss. It tests how far Lena can go without Gemini.
+
+- **Lena's lines** are recorded once with her AI voice and stored as `scene-audio/<scene>/<line>.wav`, plus
+  `manifest.json`. Record or update them on the PC:
+  `$env:GEMINI_API_KEY = "<key>"; node tools/make-scene-audio.js hallo`. The script only records new or changed
+  lines, and continues where it stopped if a free limit is hit. Without stored files, the page can record
+  missing lines on the phone (Lena's voice → Record missing lines; kept on that phone). Otherwise it uses the
+  phone voice, then text.
+- **Your answers** are heard by the phone's own speech recognition (Web Speech, de-DE, 5 guesses) and checked
+  against the scene's expected answers offline: accents folded, one-letter slips allowed, the longest match wins,
+  "*" for names. An English answer gets the German back. The first miss gets a hint; on the second, Lena shows
+  the answer and moves on. Answer buttons and typing work everywhere.
+- **Your words**: answers feed the same word list as the voice test. Names are left out.
+- The page shows a counter of AI requests while playing (should stay 0) and where each line's audio came from.
+- Write new scenes as `scenes/<id>.js` (format at the top of `scenes/hallo.js`); open `scene.html?scene=<id>`.
+- Checks: `node tests/scene-lab.js` plays the whole scene with fake speech recognition (13/13).
+- Size: WAV clips are about 50 KB a second, so the hallo scene comes to a few MB. Compress them (e.g. to Opus)
+  before scenes go into the app.

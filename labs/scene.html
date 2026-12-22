@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1013">
+<title>Lena scene test (no AI)</title>
+<style>
+  :root { --bg:#0F1013; --fg:#EDEAE3; --dim:#8A8780; --gold:#E9B949; --red:#E5484D; --green:#4CAF6A; --line:#2A2B30; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:16px 16px 150px; }
+  h1 { font-size:20px; margin:4px 0 2px; } .sub { color:var(--dim); font-size:13px; margin:0 0 14px; }
+  details { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:12px; }
+  summary { cursor:pointer; font-weight:600; }
+  label { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
+  input, select { width:100%; background:#17181C; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .note { font-size:12px; color:var(--dim); margin-top:6px; }
+  #stage { position:relative; height:46vh; min-height:300px; border-radius:16px; background:radial-gradient(circle at 50% 40%, #23242B, #0B0C0F 70%); overflow:hidden; border:1px solid var(--line); }
+  #status { position:absolute; top:12px; left:14px; font-size:13px; color:var(--dim); }
+  #progress { position:absolute; top:12px; right:14px; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  #orb { position:absolute; left:50%; top:38%; width:100px; height:100px; margin:-50px 0 0 -50px; border-radius:50%; background:#D52B1E; transition:transform .08s linear, background .3s; }
+  #orb.listening { background:#3A3B42; box-shadow:0 0 0 4px var(--gold); }
+  #orb.speaking { animation:talk .5s ease-in-out infinite; }
+  @keyframes talk { 50% { transform:scale(1.08); } }
+  #caps { position:absolute; left:0; right:0; bottom:0; padding:40px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
+  #capDe { font-size:22px; font-weight:600; margin:2px 0; } #capEn { font-size:15px; color:var(--dim); margin:2px 0 8px; }
+  #capYou { font-size:15px; color:var(--fg); min-height:22px; } #capYou .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
+  #capYou.ok { color:var(--green); } #capYou.miss { color:var(--red); }
+  #chips { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
+  #chips button { background:#1C1D22; border:1px solid var(--line); padding:8px 14px; }
+  #controls { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:14px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:rgba(15,16,19,.96); border-top:1px solid var(--line); }
+  button { font:inherit; border:0; border-radius:999px; padding:12px 18px; background:#26272D; color:var(--fg); cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  #mic { width:76px; height:76px; padding:0; font-size:13px; font-weight:700; border:3px solid #3A3B42; }
+  #mic.on { border-color:var(--gold); background:#3A2F12; }
+  #start { background:#1F7A3A; } #start.end { background:var(--red); }
+  #summary { margin-top:12px; } .srow { display:flex; gap:8px; padding:6px 2px; border-bottom:1px solid var(--line); font-size:14px; } .srow .r { width:22px; } .srow .said { color:var(--dim); flex:1; }
+  #words { margin-top:8px; display:flex; flex-direction:column; gap:2px; font-size:14px; }
+  .wrow { display:flex; gap:8px; align-items:baseline; padding:5px 2px; border-bottom:1px solid var(--line); }
+  .wrow b { font-weight:600; } .wrow .en { color:var(--dim); font-size:12px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .wrow .n { font-variant-numeric:tabular-nums; color:var(--gold); } .wrow .tag { font-size:10px; padding:1px 5px; border-radius:4px; background:#26272D; color:var(--dim); }
+  .wrow .tag.new { background:#3A2F12; color:var(--gold); }
+  #counter { font-size:13px; color:var(--dim); margin-top:10px; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Lena scene</h1>
+  <p class="sub">A scripted Pre-A1 conversation. Lena's lines are recorded once; your answers are checked on the phone. <b>No AI calls while you play.</b></p>
+
+  <details id="setupBox">
+    <summary>Lena's voice</summary>
+    <div class="note" id="voiceState">Checking…</div>
+    <label for="voiceMode">Play Lena's lines with</label>
+    <select id="voiceMode"><option value="auto">Recorded voice, else phone voice, else text</option><option value="phone">Phone voice only</option><option value="text">Text only</option></select>
+    <label for="key">Gemini API key (only for recording missing lines)</label>
+    <input id="key" type="password" autocomplete="off" placeholder="Uses Lena's key on this phone if found">
+    <div class="row" style="margin-top:10px"><button id="prepare">Record missing lines</button></div>
+    <div class="note" id="prepOut">Recording uses one AI request per line, once. The clips are then kept on this phone. Lines already stored with the app need nothing.</div>
+  </details>
+
+  <div id="stage">
+    <div id="status">Tap Start</div><div id="progress"></div>
+    <div id="orb"></div>
+    <div id="caps"><div id="capDe"></div><div id="capEn"></div><div id="capYou"></div></div>
+  </div>
+  <div id="chips"></div>
+  <div class="note" id="srNote"></div>
+  <div id="counter"></div>
+  <div id="summary"></div>
+
+  <details id="wordsBox"><summary>Your words</summary>
+    <div class="note">The same list as the voice test: every German word you say, by base form.</div>
+    <div class="row" style="margin-top:8px"><select id="wordSort"><option value="n">Most used</option><option value="last">Most recent</option><option value="az">A–Z</option></select><button id="wordReset" style="flex:0 0 auto">Clear</button></div>
+    <div id="words"></div>
+  </details>
+</main>
+
+<div id="controls">
+  <button id="start">Start</button>
+  <button id="mic" disabled>Talk</button>
+  <button id="again" disabled title="Hear Lena's line again">Again</button>
+  <button id="type" disabled title="Type your answer">Type</button>
+</div>
+
+<script src="../vocab.js"></script>
+<script src="../dict.js"></script>
+<script src="lab-words.js"></script>
+<script src="scenes/hallo.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const sceneId = new URLSearchParams(location.search).get("scene") || "hallo";
+const SC = (window.LENA_SCENES || {})[sceneId];
+$("title").textContent = SC ? SC.title : "Scene not found";
+const AUDIO_DIR = "scene-audio/" + sceneId + "/";
+const CACHE_NAME = "lena-scene-audio";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- settings ----------
+const cfg = JSON.parse(localStorage.getItem("scenetest:cfg") || "{}");
+function lenaKey(){ try { return JSON.parse(localStorage.getItem("lena:key") || '""') || (JSON.parse(localStorage.getItem("voicetest:cfg") || "{}").key || ""); } catch { return ""; } }
+$("key").value = cfg.key || ""; if (cfg.voiceMode) $("voiceMode").value = cfg.voiceMode;
+function saveCfg(){ cfg.key = $("key").value.trim(); cfg.voiceMode = $("voiceMode").value; localStorage.setItem("scenetest:cfg", JSON.stringify(cfg)); }
+$("voiceMode").onchange = saveCfg;
+
+// ---------- counters: proves "no AI while playing" ----------
+const C = { aiWhilePlaying: 0, aiRecording: 0, clipsStored: 0, clipsCached: 0, clipsPhone: 0, clipsText: 0 };
+function renderCounter(){ $("counter").textContent = `AI requests while playing: ${C.aiWhilePlaying} · Lena's lines played: ${C.clipsStored} stored, ${C.clipsCached} recorded on this phone, ${C.clipsPhone} phone voice, ${C.clipsText} text only`; }
+
+// ---------- Lena's lines: stored file → clip recorded on this phone → phone voice → text ----------
+// A clip is valid only for the exact text, voice and style it was made from (hash), so edited lines are re-recorded.
+function hash(s){ let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
+const lineHash = id => hash(SC.voice + "|" + SC.style + "|" + SC.lines[id].say);
+let manifest = {};
+async function loadManifest(){ try { const r = await fetch(AUDIO_DIR + "manifest.json", { cache: "no-cache" }); if (r.ok) manifest = await r.json(); } catch {} }
+const cacheKey = id => new Request(location.origin + "/__lena-scene/" + sceneId + "/" + id + "-" + lineHash(id) + ".wav");
+async function cached(id){ try { const c = await caches.open(CACHE_NAME); return await c.match(cacheKey(id)); } catch { return null; } }
+async function clipFor(id){
+  if (manifest[id] === lineHash(id)) return { url: AUDIO_DIR + id + ".wav", from: "stored" };
+  const r = await cached(id); if (r) return { url: URL.createObjectURL(await r.blob()), from: "cached" };
+  return null;
+}
+async function voiceState(){
+  const ids = Object.keys(SC.lines); let stored = 0, cachedN = 0;
+  for (const id of ids) { if (manifest[id] === lineHash(id)) stored++; else if (await cached(id)) cachedN++; }
+  const missing = ids.length - stored - cachedN;
+  $("voiceState").textContent = `${ids.length} lines: ${stored} stored with the app, ${cachedN} recorded on this phone, ${missing} missing` + (missing ? " (they play with the phone voice or as text)." : ". Ready, no AI needed.");
+  if (missing && !stored && !cachedN) $("setupBox").open = true;
+  return missing;
+}
+let playing = null;
+function stopAudio(){ if (playing) { try { playing.pause(); } catch {} playing = null; } try { speechSynthesis.cancel(); } catch {} }
+function phoneSay(text){
+  return new Promise(res => {
+    if (!window.speechSynthesis) return res(false);
+    const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 0.85;
+    const v = speechSynthesis.getVoices().find(v => /^de/i.test(v.lang)); if (v) u.voice = v;
+    let done = false; const fin = ok => { if (!done) { done = true; res(ok); } };
+    u.onend = () => fin(true); u.onerror = () => fin(false);
+    setTimeout(() => { if (!speechSynthesis.speaking) fin(false); }, 2500); // phones where speech never starts
+    setTimeout(() => fin(true), 20000);
+    speechSynthesis.speak(u);
+  });
+}
+async function say(id){
+  const L = SC.lines[id]; if (!L) return;
+  $("capDe").textContent = L.de; $("capEn").textContent = L.en;
+  LabWords.count(L.de, "h");
+  setState("speaking");
+  const mode = $("voiceMode").value;
+  const clip = mode === "auto" ? await clipFor(id) : null;
+  if (clip) {
+    const a = new Audio(clip.url); playing = a;
+    const ok = await new Promise(res => { a.onended = () => res(true); a.onerror = () => res(false); a.play().catch(() => res(false)); });
+    playing = null;
+    if (ok) { C[clip.from === "stored" ? "clipsStored" : "clipsCached"]++; renderCounter(); return; }
+  }
+  if (mode !== "text" && await phoneSay(L.say)) { C.clipsPhone++; renderCounter(); return; }
+  C.clipsText++; renderCounter();
+  await sleep(Math.min(6000, 900 + L.say.length * 45)); // reading time
+}
+
+// ---------- recording missing lines (the only AI use; done once) ----------
+async function ttsModel(key){
+  let m = "gemini-2.5-flash-preview-tts";
+  try {
+    const j = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`).then(r => r.json());
+    const names = (j.models || []).filter(x => /tts/i.test(x.name) && (x.supportedGenerationMethods || ["generateContent"]).includes("generateContent")).map(x => x.name.replace(/^models\//, ""));
+    m = names.find(n => /flash/i.test(n) && !/preview/i.test(n)) || names.find(n => /flash/i.test(n)) || names[0] || m;
+  } catch {}
+  return m;
+}
+function pcmToWavBlob(b64, rate){
+  const bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), dv = new DataView(buf), w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n, true);
+  const out = new Uint8Array(buf, 44); for (let i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+  return new Blob([buf], { type: "audio/wav" });
+}
+$("prepare").onclick = async () => {
+  saveCfg(); const key = cfg.key || lenaKey();
+  if (!key) { $("prepOut").textContent = "Add a Gemini key first (or open this page on the Lena site, where it finds Lena's key)."; return; }
+  if (running) { $("prepOut").textContent = "Finish or stop the scene first."; return; }
+  $("prepare").disabled = true;
+  const model = await ttsModel(key), c = await caches.open(CACHE_NAME), ids = Object.keys(SC.lines);
+  let made = 0, failed = "";
+  for (const id of ids) {
+    if (manifest[id] === lineHash(id) || await c.match(cacheKey(id))) continue;
+    $("prepOut").textContent = `Recording ${id} with ${model}… (${made} done)`;
+    try {
+      C.aiRecording++;
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: SC.style + SC.lines[id].say }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: SC.voice } } } } }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error((j.error && j.error.message || "HTTP " + r.status).slice(0, 160));
+      const part = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData && x.inlineData.data); if (!part) throw new Error("no audio in reply");
+      const hz = +(((part.inlineData.mimeType || "").match(/rate=(\d+)/) || [])[1] || 24000);
+      await c.put(cacheKey(id), new Response(pcmToWavBlob(part.inlineData.data, hz), { headers: { "Content-Type": "audio/wav" } }));
+      made++;
+    } catch (e) { failed = e.message; break; }
+  }
+  const missing = await voiceState();
+  $("prepOut").textContent = failed ? `Recorded ${made}, then stopped: ${failed}. Free limits are small; tap again later to continue where it stopped.` : `Recorded ${made} lines. ${missing ? missing + " still missing." : "All lines ready."}`;
+  $("prepare").disabled = false;
+};
+
+// ---------- matching your answer (offline) ----------
+const fold = s => String(s || "").toLowerCase().replace(/ß/g, "ss").replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u")
+  .replace(/[’']/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\b(ahm|ahh|ah|ehm|em|hm|uhm|um|uh|also)\b/g, " ").replace(/\s+/g, " ").trim();
+function lev(a, b){ const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+const near = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && lev(a, b) <= (Math.max(a.length, b.length) >= 7 ? 2 : 1));
+// Does pattern p (tokens, "*" = 1+ words) occur anywhere in heard tokens h? Returns { score, cap } or null.
+// Exact words score 10, near ones 7, so "hello" (exact English) beats "hallo" (near German).
+function matchAt(p, h, i, j, cap, score){
+  if (i === p.length) return { cap, score };
+  if (p[i] === "*") { for (let k = h.length; k > j; k--) { const r = matchAt(p, h, i + 1, k, cap.concat([h.slice(j, k).join(" ")]), score + 1); if (r) return r; } return null; }
+  if (j < h.length && near(p[i], h[j])) return matchAt(p, h, i + 1, j + 1, cap, score + (p[i] === h[j] ? 10 : 7));
+  return null;
+}
+function matchPattern(pat, heard){
+  const p = pat.split(" "), h = heard.split(" ").filter(Boolean); if (!h.length) return null;
+  let best = null;
+  for (let s = 0; s < h.length; s++) { const r = matchAt(p, h, 0, s, [], 0); if (r && (!best || r.score > best.score)) best = r; }
+  return best;
+}
+// What to count in Your words: the answer without the captured parts (names), with near-misses of the
+// step's taught words written properly (tschüs → tschüss).
+function wordsToCount(step, text, best){
+  let t = fold(text);
+  for (const c of (best && best.cap) || []) t = (" " + t + " ").replace(" " + c + " ", " ").trim();
+  const taught = (step.words || []).map(w => ({ w, f: fold(w) }));
+  return t.split(" ").filter(Boolean).map(tok => { const hit = taught.find(x => near(x.f, tok)); return hit ? hit.w : tok; })
+    .map(tok => tok === "heisse" ? "heiße" : tok).join(" ");
+}
+// Best match across the step's German and English answers; longer patterns win ("nicht gut" beats "gut").
+function judge(step, alternatives){
+  let best = null;
+  for (const alt of alternatives) {
+    const heard = fold(alt), nWords = heard.split(" ").filter(Boolean).length;
+    const groups = [...(step.expect || []).map(g => ({ g, kind: "de" })), ...(step.english || []).map(g => ({ g, kind: "en" }))];
+    for (const { g, kind } of groups) {
+      if (g.maxWords && nWords > g.maxWords) continue;
+      for (const pat of g.m) { const r = matchPattern(pat, heard); if (r && (!best || r.score > best.score)) best = { ...r, g, kind, alt, pat }; }
+    }
+    if (best && best.score >= 10) break; // a clear match on the recogniser's top guess is enough
+  }
+  return best;
+}
+
+// ---------- hearing you ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function listen(){
+  return new Promise(res => {
+    if (!SR) return res(null);
+    let alts = [], settled = false; const done = v => { if (!settled) { settled = true; res(v); } };
+    rec = new SR(); rec.lang = "de-DE"; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
+    rec.onresult = e => {
+      const r = e.results[e.results.length - 1];
+      showYou(r[0].transcript, "");
+      if (r.isFinal) alts = Array.from(r).map(a => a.transcript);
+    };
+    rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { $("srNote").textContent = "Microphone or speech recognition not allowed. Use the answer buttons or Type."; } done(alts.length ? alts : []); };
+    rec.onend = () => { rec = null; done(alts); };
+    try { rec.start(); } catch { done(null); }
+  });
+}
+function showYou(text, cls){ $("capYou").className = cls || ""; $("capYou").innerHTML = text ? '<span class="who">You</span>' + esc(text) : ""; }
+
+// ---------- the scene ----------
+let state = "idle", running = false, stepId = null, misses = 0, pending = null, results = [], lastLena = [];
+function setState(s){
+  state = s; $("orb").className = s === "listening" ? "listening" : s === "speaking" ? "speaking" : "";
+  $("status").textContent = { idle: "Tap Start", speaking: "Lena is speaking", waiting: "Your turn", listening: "Listening…", done: "Finished" }[s] || s;
+  $("mic").classList.toggle("on", s === "listening"); $("mic").textContent = s === "listening" ? "Stop" : "Talk";
+  const turn = running && (s === "waiting" || s === "listening");
+  $("mic").disabled = !turn || !SR; $("type").disabled = !turn; $("again").disabled = !turn;
+  document.querySelectorAll("#chips button").forEach(b => b.disabled = !turn);
+}
+async function sayAll(ids){ lastLena = ids; for (const id of ids) { if (!running) return; await say(id); } }
+function showChips(step){ $("chips").innerHTML = (step.chips || []).map(c => `<button>${esc(c)}</button>`).join(""); }
+$("chips").onclick = e => {
+  const b = e.target.closest("button"); if (!b || !pending) return;
+  let t = b.textContent;
+  if (/…$/.test(t)) { const name = prompt("Your name?", cfg.name || ""); if (!name) return; cfg.name = name.trim(); saveCfg(); t = t.replace(/…$/, cfg.name); }
+  answer([t], "button");
+};
+async function runStep(id){
+  stepId = id; misses = 0;
+  const step = SC.steps[id], ids = Object.keys(SC.steps);
+  $("progress").textContent = (ids.indexOf(id) + 1) + " / " + ids.length;
+  results.push({ step: id, said: [], outcome: "" });
+  showYou("", ""); showChips(step);
+  await sayAll(step.lena);
+  if (running) waitTurn();
+}
+function waitTurn(){ pending = true; setState("waiting"); }
+async function answer(alternatives, via){
+  if (!pending || !running) return; pending = false;
+  const step = SC.steps[stepId], res = results[results.length - 1];
+  if (!alternatives || !alternatives.length || !alternatives.some(a => fold(a))) {
+    showYou("", ""); await sayAll(["again"]); if (running) waitTurn(); return;
+  }
+  const best = judge(step, alternatives), shown = best ? best.alt : alternatives[0];
+  res.said.push(shown + (via === "button" ? " (button)" : via === "typed" ? " (typed)" : ""));
+  LabWords.count(wordsToCount(step, shown, best), "n");
+  if (best && best.kind === "de") {
+    showYou(shown, "ok");
+    await sayAll(best.g.reply || []);
+    if (!running) return;
+    if (best.g.stay) { waitTurn(); return; }
+    res.outcome = misses ? "after a hint" : "right away";
+    return next(best.g.next !== undefined ? best.g.next : step.next);
+  }
+  if (best && best.kind === "en") { showYou(shown, ""); await sayAll(best.g.reply || []); if (running) waitTurn(); return; }
+  misses++; showYou(shown, "miss");
+  if (misses === 1) { await sayAll([step.hint]); if (running) waitTurn(); return; }
+  res.outcome = "Lena showed it";
+  await sayAll([step.model]); next(step.next);
+}
+function next(id){ if (!running) return; if (id) runStep(id); else finish(); }
+function finish(){
+  running = false; pending = false; setState("done");
+  $("start").textContent = "Play again"; $("start").classList.remove("end"); $("chips").innerHTML = "";
+  const mark = o => o === "right away" ? "✓" : o === "after a hint" ? "½" : o ? "·" : "–";
+  $("summary").innerHTML = `<b>How it went</b>` + results.map(r => `<div class="srow"><span class="r">${mark(r.outcome)}</span><span>${esc(r.step)}</span><span class="said">${esc(r.said.join(" → ") || "—")}</span></div>`).join("") +
+    `<div class="note">✓ right away · ½ after a hint · · Lena showed it. Words taught: ${esc(Object.values(SC.steps).flatMap(s => s.words || []).join(", "))}.</div>`;
+  $("wordsBox").open = true;
+}
+$("start").onclick = async () => {
+  if (running) { running = false; pending = false; stopAudio(); if (rec) try { rec.abort(); } catch {} finish(); return; }
+  if (!SC) return;
+  running = true; results = []; $("summary").innerHTML = "";
+  $("start").textContent = "Stop"; $("start").classList.add("end");
+  try { const a = new Audio(); a.muted = true; a.play().catch(() => {}); } catch {} // unlock audio on phones
+  runStep(SC.start);
+};
+$("mic").onclick = async () => {
+  if (state === "listening") { if (rec) rec.stop(); return; }
+  if (!pending) return;
+  stopAudio(); setState("listening");
+  const alts = await listen();
+  if (alts === null) { $("srNote").textContent = "Speech recognition isn't available here. Use the answer buttons or Type."; setState("waiting"); return; }
+  setState("waiting"); answer(alts, "voice");
+};
+$("type").onclick = () => { if (!pending) return; const t = prompt("Your answer:"); if (t != null) answer([t], "typed"); };
+$("again").onclick = async () => { if (!pending) return; pending = false; await sayAll(lastLena.length ? lastLena : SC.steps[stepId].lena); if (running) waitTurn(); };
+
+if (!SR) $("srNote").textContent = "This browser can't hear you (no speech recognition). Use the answer buttons or Type.";
+else $("srNote").textContent = "Talk uses the phone's own speech recognition (not Gemini).";
+LabWords.mount($("words"), $("wordSort"), $("wordReset"));
+renderCounter();
+if (SC) loadManifest().then(voiceState);
+</script>
+</body>
+</html>

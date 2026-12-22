@@ -100,6 +100,7 @@
 
 <script src="../vocab.js"></script>
 <script src="../dict.js"></script>
+<script src="lab-words.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -225,55 +226,6 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
   requestAnimationFrame(anim); })();
 let callStart = 0; setInterval(() => { if (!callStart) return; const s = Math.floor((Date.now() - callStart) / 1000); $("timer").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 500);
 
-// ---------- your words: counted offline by base form ----------
-// Same sources as the app: LENA_VOCAB (word bank, with level) and LENA_DICT (offline dictionary, irregular forms).
-const ARTS = { r: "der", e: "die", s: "das" }, BANK = new Map(), DICTW = new Map(), IRREGW = new Map();
-String(window.LENA_VOCAB || "").split("\n").forEach(l => { const [w, en, g, lv] = l.split("|"); if (w && en && !BANK.has(w.toLowerCase())) BANK.set(w.toLowerCase(), { w, en, art: ARTS[g] || "", lv: +lv || 0 }); });
-String(window.LENA_DICT || "").split("\n").forEach(l => {
-  if (l[0] === "~") { const [f, lem] = l.slice(1).split(">"); if (f && lem) IRREGW.set(f.toLowerCase(), lem); return; }
-  const [w, en, g] = l.split("|"); if (w && en && !DICTW.has(w.toLowerCase())) DICTW.set(w.toLowerCase(), { w, en, art: ARTS[g] || "", lv: 0 });
-});
-function candidates(w){ // same rules as lemmaCandidates() in index.html
-  const c = [w]; const add = x => { if (x && x.length > 1 && !c.includes(x)) c.push(x); };
-  add(w + "en"); add(w + "n");
-  const um = x => x.replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u");
-  for (const suf of ["test", "tet", "ten", "te", "sten", "ster", "stes", "stem", "ste", "eren", "erer", "eres", "erem", "ere", "est", "en", "em", "er", "es", "et", "st", "e", "n", "s", "t"])
-    if (w.endsWith(suf) && w.length - suf.length >= 2) { const s = w.slice(0, -suf.length); add(s); add(s + "en"); add(s + "n"); add(s + "e"); add(um(s)); add(um(s) + "en"); }
-  if (/^ge.+(t|en)$/.test(w)) { const s = w.replace(/^ge/, "").replace(/(et|t|en)$/, ""); add(s + "en"); add(s + "n"); }
-  const m = w.match(/^(ab|an|auf|aus|bei|ein|mit|nach|vor|weg|zu|zurück|los|fest|her|hin)ge(.+)(t|en)$/);
-  if (m) { add(m[1] + m[2].replace(/e$/, "") + "en"); add(m[1] + m[2] + "en"); }
-  return c;
-}
-function baseWord(token){ // → { w, en, art, lv } or null (not a German word we know)
-  const lw = token.toLowerCase(), hit = k => BANK.get(k) || DICTW.get(k);
-  if (hit(lw)) return hit(lw);
-  if (IRREGW.has(lw)) return hit(IRREGW.get(lw).toLowerCase());
-  for (const c of candidates(lw).slice(1)) if (hit(c)) return hit(c);
-  return null;
-}
-const WKEY = "voicetest:words";
-let WORDS = JSON.parse(localStorage.getItem(WKEY) || "{}"); // base → { w, en, art, lv, n (you said), h (Lena said), first, last }
-function countWords(text, field){
-  const now = Date.now(), seen = [];
-  for (const tok of String(text || "").match(/[A-Za-zÄÖÜäöüß]+/g) || []) {
-    const b = baseWord(tok); if (!b) continue;
-    const k = b.w.toLowerCase(), e = WORDS[k] || (WORDS[k] = { w: b.w, en: b.en, art: b.art, lv: b.lv, n: 0, h: 0, first: now, last: 0 });
-    e[field]++; if (field === "n") e.last = now; seen.push(k);
-  }
-  localStorage.setItem(WKEY, JSON.stringify(WORDS)); renderWords();
-  return seen;
-}
-function renderWords(){
-  const sort = $("wordSort").value, list = Object.values(WORDS).filter(e => e.n > 0);
-  list.sort(sort === "az" ? (a, b) => a.w.localeCompare(b.w, "de") : sort === "last" ? (a, b) => b.last - a.last : (a, b) => b.n - a.n || b.last - a.last);
-  const lvName = ["", "A1", "A2", "B1"], dayAgo = Date.now() - 864e5;
-  $("words").innerHTML = list.length ? `<div class="note">${list.length} words said · ${list.reduce((s, e) => s + e.n, 0)} times in all</div>` + list.slice(0, 200).map(e =>
-    `<div class="wrow"><span class="n">${e.n}×</span><b>${esc((e.art ? e.art + " " : "") + e.w)}</b><span class="en">${esc(e.en)}${e.h ? " · Lena said it " + e.h + "×" : ""}</span>${e.first > dayAgo ? '<span class="tag new">new</span>' : ""}${e.lv ? `<span class="tag">${lvName[e.lv]}</span>` : ""}</div>`).join("")
-    : '<div class="note">No words yet. They appear after your first turn in a call.</div>';
-}
-$("wordSort").onchange = renderWords;
-$("wordReset").onclick = () => { if (confirm("Clear all counted words on this phone?")) { WORDS = {}; localStorage.removeItem(WKEY); renderWords(); } };
-
 // ---------- Live session ----------
 let ws = null, resumeHandle = null, newTurnText = true, lenaTurnHasMood = false;
 function setupMsg(){
@@ -345,8 +297,8 @@ function onServerContent(c){
   }
   if (c.turnComplete) {
     log("turn complete");
-    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) countWords(turn.youText, "n"); }
-    if (lenaLine && !newTurnText) countWords(lenaLine, "h");
+    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) LabWords.count(turn.youText, "n"); }
+    if (lenaLine && !newTurnText) LabWords.count(lenaLine, "h");
     turn = null; newTurnText = true; lenaTurnHasMood = false;
     if (!playing.length && state !== "listening") setState("waiting");
   }
@@ -395,7 +347,7 @@ $("call").onclick = () => ws ? endCall(false) : startCall();
 $("mic").onclick = talk;
 $("say").onclick = typeLine;
 $("copy").onclick = async () => { renderStats(); const text = $("stats").textContent + "\n\n" + $("log").textContent.split("\n").slice(-40).join("\n"); try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; } catch { prompt("Copy this:", text); } };
-renderStats(); renderWords();
+renderStats(); LabWords.mount($("words"), $("wordSort"), $("wordReset"));
 </script>
 </body>
 </html>
