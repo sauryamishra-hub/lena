@@ -246,6 +246,7 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;min-height:50px}
 .srow + .srow{border-top:1px solid var(--soft-line)}
 .srow > label,.srow > span{font-weight:500}
+.labrow{color:inherit;text-decoration:none}.labrow small{display:block;color:var(--muted);font-weight:400;font-size:13px;margin-top:2px}.labrow b{color:var(--muted);font-size:22px;font-weight:400}
 .srow select,.srow input[type=text],.srow input[type=password]{border:0;background:transparent;padding:4px 0;text-align:right;color:var(--muted);min-width:0;flex:1;max-width:60%}
 .srow select{text-align-last:right}
 .srow.stack{flex-direction:column;align-items:stretch}
@@ -655,6 +656,14 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
       </div>
       <small class="hint">Inviting adds the address to Lena's list. Lena can't send email by itself: tap <b>Email</b> to open a ready-made invite in your mail app, or <b>Share</b> to send it on WhatsApp or anywhere else. Your friend signs in with that exact Gmail address.</small>
     </div>
+    <div id="labsBox" hidden>
+      <p class="label">Labs (beta)</p>
+      <div class="sgroup">
+        <a class="srow labrow" id="labScene" href="labs/scene.html"><span>Scene: Hallo im Nachtzug<small>Pre-A1, scripted. No AI calls while you play</small></span><b aria-hidden="true">›</b></a>
+        <a class="srow labrow" id="labVoice" href="labs/voice-test.html"><span>Voice call with Lena<small>Talk live with Gemini. Pre-A1 to B1, your words counted</small></span><b aria-hidden="true">›</b></a>
+      </div>
+      <small class="hint">Experiments for the coming video call. They open inside Lena; tap <b>Back to Lena</b> to come back. Only you see this.</small>
+    </div>
     <p class="hint" style="margin-top:28px;text-align:center" id="verFoot"></p>
   </main>
 </div>
@@ -719,7 +728,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.0";
+const VERSION = "2.7.1";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -2623,6 +2632,7 @@ function renderAccount(){
   $("acctName").textContent = signed ? `Signed in as ${me.email} · progress saved to your account ${ls ? new Date(ls).toLocaleString() : "(not yet)"}` : "";
   $("setLead").textContent = signed ? "Your words, mistakes, streak and key are saved to your account." : "Everything here stays on this phone.";
   $("inviteBox").hidden = !isAdmin();
+  $("labsBox").hidden = !isAdmin();
   if (isAdmin()) loadInvites();
 }
 // The invite message: app link, Android app, which address to sign in with, and the key.

@@ -886,6 +886,24 @@ const tests = {
     check('T59b', '"I already have the app" stops the offer', await r.p.locator('.appupd').count() === 0);
     await r.ctx.close();
   },
+  async T60_labs(b){
+    // Admin: Settings has Labs (beta) with the scene and the voice call test, opening inside Lena
+    let r = await setup(b, { fb: true, state: { ...USER, adv: true }, uid: 'adm1', email: 'admin@example.com' });
+    await r.p.waitForTimeout(900); await r.p.click('#setBtn'); await r.p.waitForTimeout(400);
+    const shown = await r.p.isVisible('#labsBox'), hrefs = [await r.p.getAttribute('#labScene', 'href'), await r.p.getAttribute('#labVoice', 'href')];
+    const targets = await r.p.evaluate(() => [...document.querySelectorAll('#labsBox a')].map(a => a.target || ''));
+    await r.p.locator('#labsBox').scrollIntoViewIfNeeded(); await r.p.screenshot({ path: SHOTS + 'labs.png' });
+    check('T60a', 'Admin sees Labs (beta) in Settings with the scene and the voice call test', shown && hrefs[0] === 'labs/scene.html' && hrefs[1] === 'labs/voice-test.html', JSON.stringify(hrefs));
+    check('T60b', 'Labs open inside Lena (same tab, so the Android app keeps them in the app)', targets.every(t => t === ''));
+    check('T60c', 'No sideways scrolling with Labs shown', await overflow(r.p) <= 0);
+    check('T60d', 'No JS errors', r.log.errs.length === 0, r.log.errs.join(' | '));
+    await r.ctx.close();
+    // Anyone else: no Labs
+    r = await setup(b, { fb: true, state: { ...USER, adv: true }, uid: 'u7', email: 'friend@example.com' });
+    await r.p.waitForTimeout(900); await r.p.click('#setBtn'); await r.p.waitForTimeout(400);
+    check('T60e', 'Friends (not admin) do not see Labs', !(await r.p.isVisible('#labsBox')));
+    await r.ctx.close();
+  },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
       const { p, ctx } = await setup(b, { state: { ...USER, theme: scheme }, scheme, w, h: w === 360 ? 740 : 915 });
