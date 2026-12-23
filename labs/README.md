@@ -36,3 +36,9 @@ oder Tee → danke → tschüss. It tests how far Lena can go without Gemini.
 - Checks: `node tests/scene-lab.js` plays the whole scene with fake speech recognition (13/13).
 - Size: WAV clips are about 50 KB a second, so the hallo scene comes to a few MB. Compress them (e.g. to Opus)
   before scenes go into the app.
+
+## rig-preview.html: the animated Lena (phase 3)
+Plays `rig/lena.riv` (27 KB) with the Rive web runtime. Buttons set her mood, call state and mouth shape, and fire
+the nod, head-shake and laugh gestures. "Say it" speaks a test sentence with the phone voice and moves her mouth
+from a text estimate (the real call will take the shapes from her audio). The rig's source is `rig/lena/scene.rml`;
+rebuild the file with `rive rig/lena --publish` and copy `rig/lena/build/lena.riv` here.
