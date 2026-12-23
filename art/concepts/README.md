@@ -33,3 +33,9 @@ reference image if the tool accepts one. Shared part for every prompt:
   shadows, eyes with small highlights, friendly."
 
 Before choosing, check the pick against well-known mascots (Duolingo's characters especially) so Lena is clearly her own.
+
+## Round 2 (23 Dec 2026)
+The first four were too plain. Saurya asked for a cute, freckled, German-looking girl in early-Germanic style; four
+new concepts were shown in the chat: A Waldläuferin (forest, twin braids, fur cloak), B Am Feuer (red hair, flower
+crown), C Wintermantel (fur hood with ears), D Mini-Lena (big head, buns). **A was chosen.** Her model sheet is in
+`art/lena/`, drawn by `tools/lena-art.js`.

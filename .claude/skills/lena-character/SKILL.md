@@ -5,38 +5,38 @@ description: Who Lena is and how she looks — personality, model sheet, colours
 
 # Lena, the character
 
-Status: concepts in progress (phase 2). Once Saurya picks a concept, the model sheet goes in
-`art/model-sheet/` and this file is updated to point at it. Until then the brief below is the source of truth.
+Chosen 23 Dec 2026: concept A "Waldläuferin", a cute, freckled girl in early-Germanic style.
+**Source of truth: `tools/lena-art.js`.** It draws every part, expression and mouth shape. Run
+`node tools/lena-art.js --png` to rebuild `art/lena/` (model-sheet.svg/.png, lena-front.svg with named layers,
+lena-turn.svg). Change her look there, never by editing the SVG output by hand.
 
 ## Who she is
-- Late twenties, from Leipzig, works nights on a sleeper train (Nachtzug).
+- A young woman (about 20), drawn in a cute style: big eyes, round face, freckles, rosy cheeks. Never childlike in
+  what she says or does.
 - Curious, warm, dry humour. Teases gently, never sneers, never talks down.
-- Patient with long pauses — learners think before they speak. She waits, she does not hurry.
+- Patient with long pauses: learners think before they speak. She waits; she does not hurry.
+- Backstory and setting details are still open (forest at dusk in the art; the first scene is on a night train).
+  Ask Saurya before writing a fixed backstory.
 
-## How she looks
-- Built from Bauhaus shapes like the app: circle, arc and block; flat colour, a little grain, **no outlines**.
-- Round face, short dark asymmetric crop, one gold hoop earring, red roll-neck, charcoal conductor's jacket.
-- Palette: red #D52B1E, gold #F2B705, charcoal #0F1013 (dark-mode gold #E9B949, red #E5484D). Skin and hair tones
-  are chosen in the model sheet and then fixed.
-- Setting: a train compartment at night, city lights passing the window, so the picture is alive even when she is
-  still. Later settings: café, kitchen, platform.
+## How she looks (see the model sheet for exact shapes)
+- Honey-blonde hair: soft bangs with two shine strokes, a darker back mass, two long braids (four links each)
+  with red ties and loose tufts.
+- Red woven headband with five gold dots across the forehead.
+- Blue eyes with two white highlights, a dark lash line, soft brown brows. Freckles across the nose and cheeks;
+  pink blush ovals.
+- Green wool cloak with a brown fur collar and a round gold brooch with a red centre.
+- Background: a dark green forest at dusk with soft golden light spots.
+- Flat colour shapes, no outlines on the body (the braids have a thin darker edge). Palette in `C` in lena-art.js.
 
-## Signature habits
-- Pushes her sleeve up. Looks out of the window while thinking. Sips from a paper cup.
-
-## Expressions (8 for the model sheet)
-neutral · listening (leaning in) · thinking (glance away) · amused · impressed · puzzled · sympathetic · surprised.
-These map to the rig's `mood` input; see the `lena-rig` skill.
+## Expressions (the rig's `mood` and `state` inputs)
+neutral · listening (brows up, small smile, head tilt) · thinking (looks up-left, one brow up, mouth to the side) ·
+amused (eyes closed in happy arcs, open grin, stronger blush) · impressed (wide eyes, "oh" mouth) ·
+puzzled (uneven brows, wavy mouth, tilt) · sympathetic (inner brows up, soft eyes, soft smile) ·
+surprised (wide eyes, brows high, open mouth). Blink: open → half → closed.
 
 ## Never
-- Never copies or resembles another app's mascot (Duolingo's Lily and friends are a reference for quality and framing
-  only). Check every concept against well-known mascots before choosing.
-- Never outlines, gradients-heavy 3D, or photo-real. Never big cartoon "bounce" — restraint, small movements.
-- Never mocks a mistake. Corrections are shown quietly on the learner's caption line, not acted out.
-
-## Concept work (phase 2)
-- Four clearly different concepts as still pictures, same brief, different takes (e.g. shape language, proportions,
-  rendering). Save as `art/concepts/concept-<A-D>.png` with a one-paragraph note each.
-- Then a model sheet: front and slight turn, 8 expressions, mouth chart (12 shapes from `lena-lipsync`), hands,
-  colour swatches.
-- Then redraw as clean vector layers for the rig — the concept picture itself is never rigged.
+- No horned helmets (a myth) and **no runes or old Germanic symbols** (some are used by extremist groups).
+  Woven trims, brooches, beads and fur give the old-Germanic feel.
+- Must not resemble a known character (Disney, DreamWorks, Duolingo's cast, game mascots). Check new outfits and
+  hair against well-known ones before adding them.
+- No big cartoon "bounce": restraint, small movements. Never mocks a mistake; corrections stay on the caption line.
