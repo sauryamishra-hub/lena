@@ -59,3 +59,7 @@ idle variations so there is no visible loop, a calm version for `prefers-reduced
 5. Rebuild the .riv, copy it to `labs/rig/`, and play `labs/rig-preview.html` on the phone: watch for loops, pops
    and dead stops.
 Do not report a rig change as done without steps 2–4.
+
+## AI-art puppet rigs (ChatGPT, Gemini)
+
+`rig/lena-chatgpt` and `rig/lena-gemini` are image cut-out puppets with the same view model and layers as `rig/lena`. Their `scene.rml` is generated: edit `rig/lena-<set>/layout.json` (part file, scale `s`, position, `blend` to melt part skin into the face, `fadeTop`, `mode: multiply`, mouth `band` per sheet row) and run `node tools/lena-puppet.js <set> preview <poses>` / `build`. Mouth shapes switch only while `state` is 4 (speaking). Compare page: `labs/rig-compare.html`; the user's pick is in `localStorage.lenaArtPick`.
