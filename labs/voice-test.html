@@ -9,7 +9,12 @@
   :root { --bg:#0F1013; --fg:#EDEAE3; --dim:#8A8780; --gold:#E9B949; --red:#E5484D; --line:#2A2B30; }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:560px; margin:0 auto; padding:16px 16px 120px; }
+  html, body { height:100%; overflow:hidden; overscroll-behavior:none; }
+  #panel { position:fixed; inset:0; z-index:30; background:rgba(15,16,19,.97); overflow:auto; display:none; }
+  #panel.open { display:block; }
+  main { max-width:560px; margin:0 auto; padding:14px 16px calc(40px + env(safe-area-inset-bottom)); }
+  .phead { display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:rgba(15,16,19,.97); padding:6px 0; z-index:1; }
+  .ibtn { width:40px; height:40px; padding:0; border-radius:50%; background:rgba(0,0,0,.45); color:#F2EEE4; font-size:20px; line-height:40px; text-align:center; text-decoration:none; display:inline-block; }
   h1 { font-size:20px; margin:4px 0 2px; } .sub { color:var(--dim); font-size:13px; margin:0 0 14px; }
   details { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:12px; }
   summary { cursor:pointer; font-weight:600; }
@@ -19,20 +24,26 @@
   textarea { min-height:110px; font-size:13px; }
   .row { display:flex; gap:10px; } .row > * { flex:1; }
   .chk { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; color:var(--fg); } .chk input { width:auto; }
-  #stage { position:relative; height:58vh; min-height:320px; border-radius:16px; background:radial-gradient(circle at 50% 40%, #23242B, #0B0C0F 70%); overflow:hidden; border:1px solid var(--line); }
+  #stage { position:fixed; inset:0; background:radial-gradient(circle at 50% 40%, #23242B, #0B0C0F 70%); overflow:hidden; }
+  #top { position:absolute; z-index:3; left:0; right:0; top:0; display:flex; align-items:center; gap:8px; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; background:linear-gradient(rgba(0,0,0,.45), transparent); }
+  #top .sp { flex:1; }
   #lenaCv { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0; transition:opacity .6s; }
   #stage.rig #lenaCv { opacity:1; } #stage.rig #orb { display:none; }
-  #status, #timer { position:absolute; top:10px; font-size:13px; color:#E8E4DA; background:rgba(0,0,0,.45); padding:2px 9px; border-radius:999px; z-index:2; }
-  #status { left:12px; } #timer { right:12px; font-variant-numeric:tabular-nums; }
+  #status, #timer { font-size:13px; color:#E8E4DA; background:rgba(0,0,0,.45); padding:3px 10px; border-radius:999px; }
+  #timer { font-variant-numeric:tabular-nums; }
   #stage.rig #mood { display:none; }
   #orb { position:absolute; left:50%; top:42%; width:110px; height:110px; margin:-55px 0 0 -55px; border-radius:50%; background:#D52B1E; transition:transform .08s linear, background .3s; }
   #orb.listening { background:#3A3B42; box-shadow:0 0 0 4px var(--gold); }
   #orb.thinking { animation:pulse 1.2s ease-in-out infinite; background:#5A3A1E; }
   @keyframes pulse { 50% { transform:scale(.9); opacity:.7; } }
   #mood { position:absolute; left:0; right:0; top:calc(42% + 66px); text-align:center; font-size:13px; color:var(--gold); }
-  #caps { position:absolute; z-index:2; left:0; right:0; bottom:0; padding:40px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
+  #caps { position:absolute; z-index:2; left:0; right:0; bottom:calc(104px + env(safe-area-inset-bottom)); padding:46px 16px 12px; background:linear-gradient(transparent, rgba(0,0,0,.82) 45%); pointer-events:none; }
+  .cap.you { color:#C9C4B8 !important; }
+  #caps:empty, #caps.none { display:none; }
+  #typeRow { position:fixed; z-index:11; left:0; right:0; bottom:calc(104px + env(safe-area-inset-bottom)); display:none; gap:8px; padding:8px 12px; background:rgba(15,16,19,.96); }
+  #typeRow.open { display:flex; } #typeRow input { flex:1; }
   .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
-  #controls { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:rgba(15,16,19,.96); border-top:1px solid var(--line); }
+  #controls { position:fixed; z-index:10; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.75) 35%); }
   button { font:inherit; border:0; border-radius:999px; padding:12px 18px; background:#26272D; color:var(--fg); cursor:pointer; }
   button:disabled { opacity:.4; cursor:default; }
   #mic { width:76px; height:76px; padding:0; font-size:13px; font-weight:700; background:#26272D; border:3px solid #3A3B42; }
@@ -49,8 +60,15 @@
 </style>
 </head>
 <body>
+  <div id="stage">
+    <div id="top"><a class="ibtn" href="../" onclick="return goBack()" aria-label="Back to Lena">‹</a><div id="status">Not connected</div><span class="sp"></span><div id="timer">0:00</div><button class="ibtn" id="gear" aria-label="Setup, stats and your words">⚙</button></div>
+    <canvas id="lenaCv"></canvas>
+    <div id="orb"></div><div id="mood"></div>
+    <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div></div>
+  </div>
+<div id="panel">
 <main>
-  <a class="back" href="../" onclick="if (history.length > 1 && /\/lena\//.test(document.referrer)) { history.back(); return false; }">‹ Back to Lena</a>
+  <div class="phead"><a class="back" href="../" onclick="return goBack()">‹ Back to Lena</a><button class="ibtn" id="closePanel" aria-label="Close settings">✕</button></div>
   <h1>Video call with Lena</h1>
   <p class="sub">Talk live with Lena (Gemini Live). Her face follows the call: she listens, thinks, speaks with her own voice and shows how she feels.</p>
 
@@ -80,12 +98,7 @@
     <textarea id="sys"></textarea>
   </details>
 
-  <div id="stage">
-    <div id="status">Not connected</div><div id="timer">0:00</div>
-    <canvas id="lenaCv"></canvas>
-    <div id="orb"></div><div id="mood"></div>
-    <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div></div>
-  </div>
+
 
   <div id="stats"></div>
   <details id="wordsBox" open><summary>Your words</summary>
@@ -98,6 +111,9 @@
   <button id="copy" style="margin-top:6px">Copy results</button>
 </main>
 
+</div>
+
+<div id="typeRow"><input id="typeIn" placeholder="Type to Lena…" autocomplete="off" enterkeyhint="send" lang="de"><button id="typeSend">Send</button></div>
 <div id="controls">
   <button id="call">Call Lena</button>
   <button id="mic" disabled>Talk</button>
@@ -148,7 +164,8 @@ const isDefaultSys = s => !s || /^You are Lena, a German conversation partner in
 $("sys").value = isDefaultSys(saved.sys) ? DEFAULT_SYS($("level").value) : saved.sys;
 $("level").onchange = () => { $("sys").value = DEFAULT_SYS($("level").value); };
 function saveCfg(){ Object.assign(saved, { key: $("key").value.trim(), model: $("model").value, voice: $("voice").value, level: $("level").value, turns: $("turns").value, moodTool: $("moodTool").checked, sys: $("sys").value === DEFAULT_SYS($("level").value) ? "" : $("sys").value }); localStorage.setItem("voicetest:cfg", JSON.stringify(saved)); }
-if (!(saved.key || lenaKey())) $("setupBox").open = true;
+if (!(saved.key || lenaKey())) { $("setupBox").open = true; setTimeout(() => openPanel(true)); }
+const showCapsBox = () => $("caps").classList.toggle("none", !youLine && !lenaLine);
 
 // ---------- log + stats ----------
 const t0 = performance.now();
@@ -271,7 +288,7 @@ function setState(s){
   if ($("turns").value === "tap") { $("mic").classList.toggle("on", s === "listening"); $("mic").textContent = s === "listening" ? "Send" : "Talk"; }
 }
 let youLine = "", lenaLine = "";
-function showCaps(){ $("capYou").innerHTML = youLine ? '<span class="who">You</span>' + esc(youLine) : ""; $("capLena").innerHTML = lenaLine ? '<span class="who">Lena</span>' + esc(lenaLine) : ""; }
+function showCaps(){ setTimeout(showCapsBox); $("capYou").innerHTML = youLine ? '<span class="who">You</span>' + esc(youLine) : ""; $("capLena").innerHTML = lenaLine ? '<span class="who">Lena</span>' + esc(lenaLine) : ""; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 (function anim(){ const lv = state === "listening" ? level(micAnalyser) : state === "speaking" ? level(outAnalyser) : 0;
   Lena.frame(state === "speaking" ? outAnalyser : null);
@@ -299,7 +316,7 @@ function setupMsg(){
 async function startCall(){
   saveCfg();
   const key = saved.key || lenaKey();
-  if (!key) { $("setupBox").open = true; $("key").focus(); return alert("Add a Gemini API key first."); }
+  if (!key) { openPanel(true); $("setupBox").open = true; $("key").focus(); return alert("Add a Gemini API key first."); }
   ensureAudio(); await ac.resume();
   try { await startMic(); } catch (e) { S.errors.push("mic: " + e.message); renderStats(); return alert("Microphone not available: " + e.message); }
   S.calls++; setState("ringing"); $("call").textContent = "Hang up"; $("call").classList.add("end");
@@ -351,7 +368,6 @@ function onServerContent(c){
   if (c.turnComplete) {
     log("turn complete");
     if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) LabWords.count(turn.youText, "n"); }
-    if (lenaLine && !newTurnText) LabWords.count(lenaLine, "h");
     turn = null; newTurnText = true; lenaTurnHasMood = false;
     if (!playing.length && state !== "listening") setState("waiting");
   }
@@ -385,20 +401,27 @@ function talk(){
     turn.sentAt = performance.now(); setState("thinking");
   }
 }
-function typeLine(){
-  const t = prompt("Type to Lena:"); if (!t || !ws) return;
+function goBack(){ if (history.length > 1 && /\/lena\//.test(document.referrer)) { history.back(); return false; } return true; }
+function openPanel(on){ $("panel").classList.toggle("open", on); if (on) renderStats(); }
+$("gear").onclick = () => openPanel(true); $("closePanel").onclick = () => openPanel(false);
+function toggleType(){ const r = $("typeRow"); r.classList.toggle("open"); if (r.classList.contains("open")) $("typeIn").focus(); }
+function sendTyped(){ const t = $("typeIn").value.trim(); $("typeIn").value = ""; if (t) typeLine(t); }
+$("typeSend").onclick = sendTyped; $("typeIn").onkeydown = e => { if (e.key === "Enter") sendTyped(); };
+function goFull(){ const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); }
+function typeLine(t){
+  if (!t || !ws) return;
   stopPlayback(); youLine = t; showCaps(); turn = { sentAt: performance.now(), youText: t };
   ws.send(JSON.stringify({ realtimeInput: { text: t } })); setState("thinking");
 }
 function endCall(fromClose){
   if (ws && !fromClose) { try { ws.close(1000); } catch {} }
   ws = null; stopMic(); stopPlayback(); callStart = 0; resumeHandle = null;
-  $("mic").disabled = true; $("say").disabled = true; $("call").textContent = "Call Lena"; $("call").classList.remove("end");
+  $("mic").disabled = true; $("say").disabled = true; $("typeRow").classList.remove("open"); $("call").textContent = "Call Lena"; $("call").classList.remove("end");
   setState("idle"); renderStats();
 }
-$("call").onclick = () => ws ? endCall(false) : startCall();
+$("call").onclick = () => { if (ws) return endCall(false); goFull(); startCall(); };
 $("mic").onclick = talk;
-$("say").onclick = typeLine;
+$("say").onclick = toggleType;
 $("copy").onclick = async () => { renderStats(); const text = $("stats").textContent + "\n\n" + $("log").textContent.split("\n").slice(-40).join("\n"); try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; } catch { prompt("Copy this:", text); } };
 renderStats(); LabWords.mount($("words"), $("wordSort"), $("wordReset"));
 </script>

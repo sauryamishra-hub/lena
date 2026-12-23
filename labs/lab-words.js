@@ -28,10 +28,13 @@
     return null;
   }
   const KEY = "voicetest:words";
-  let words = JSON.parse(localStorage.getItem(KEY) || "{}"); // base → { w, en, art, lv, n (you said), h (Lena said), first, last }
+  let words = JSON.parse(localStorage.getItem(KEY) || "{}"); // base → { w, en, art, lv, n (you said or typed), first, last }
+  // Only the learner's words count. Drop what older versions counted from Lena.
+  for (const [k, e] of Object.entries(words)) { delete e.h; if (!(e.n > 0)) delete words[k]; }
+  localStorage.setItem(KEY, JSON.stringify(words));
   const listeners = [];
-  // field "n" = you said it, "h" = Lena said it. Returns the base forms counted.
-  function count(text, field){
+  // Counts the learner's own words (said or typed). Returns the base forms counted.
+  function count(text){ const field = "n";
     const now = Date.now(), seen = [];
     for (const tok of String(text || "").match(/[A-Za-zÄÖÜäöüß]+/g) || []) {
       const b = baseWord(tok); if (!b) continue;
@@ -47,7 +50,7 @@
     list.sort(sort === "az" ? (a, b) => a.w.localeCompare(b.w, "de") : sort === "last" ? (a, b) => b.last - a.last : (a, b) => b.n - a.n || b.last - a.last);
     const lvName = ["", "A1", "A2", "B1"], dayAgo = Date.now() - 864e5;
     el.innerHTML = list.length ? `<div class="note">${list.length} words said · ${list.reduce((s, e) => s + e.n, 0)} times in all</div>` + list.slice(0, 200).map(e =>
-      `<div class="wrow"><span class="n">${e.n}×</span><b>${esc((e.art ? e.art + " " : "") + e.w)}</b><span class="en">${esc(e.en)}${e.h ? " · Lena said it " + e.h + "×" : ""}</span>${e.first > dayAgo ? '<span class="tag new">new</span>' : ""}${e.lv ? `<span class="tag">${lvName[e.lv]}</span>` : ""}</div>`).join("")
+      `<div class="wrow"><span class="n">${e.n}×</span><b>${esc((e.art ? e.art + " " : "") + e.w)}</b><span class="en">${esc(e.en)}</span>${e.first > dayAgo ? '<span class="tag new">new</span>' : ""}${e.lv ? `<span class="tag">${lvName[e.lv]}</span>` : ""}</div>`).join("")
       : '<div class="note">No words yet. They appear after your first answer.</div>';
   }
   // Wires a "Your words" box: list element, sort <select>, clear button.

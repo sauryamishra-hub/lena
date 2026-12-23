@@ -730,7 +730,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.8";
+const VERSION = "2.7.9";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -853,7 +853,7 @@ function importance(w){
   const b = bankOf(w), N = BANK.length || 1;
   const base = b ? Math.round(100 * (1 - Math.log(b.rank) / Math.log(N + 1)) * 0.85 + 15) : 35;
   const st = (S.stats || {})[String(w).toLowerCase()] || {};
-  const uses = (st.s || 0) + (st.l || 0);
+  const uses = st.s || 0; // only what the learner says or types counts
   return Math.min(100, base + Math.round(Math.min(25, 8 * Math.log2(1 + uses))));
 }
 // Where a word stands for this learner: new, met (heard from Lena), recognised (drilled or looked up), or in use (said correctly).
@@ -1274,11 +1274,10 @@ GLOSSARY: the app has its own dictionary for everyday words. List ONLY words in 
 
 WORD TRACKING (use the exact spelling from the WORDS THE LEARNER KNOWS list; match inflected forms to their list entry, e.g. "trinke" -> "trinken"):
 - learner_used: every listed word the learner used in their latest message, with ok=false if they used that word wrongly (wrong form, ending, article or meaning).
-- lena_used: every listed word you used in reply_de.
 - learner_new: German words NOT in the list that the learner used correctly in their latest message (dictionary form, max 5, no names of people or places), with their English meaning.
 
 Reply with ONLY JSON, no markdown:
-{"correction": null, "reply_de": "...", "reply_en": "English translation", "new_words": [{"de": "...", "en": "..."}], "glossary": [], "learner_used": [{"w": "list entry", "ok": true}], "lena_used": ["list entry"], "learner_new": [{"w": "dictionary form", "en": "meaning"}], "english_words": [], "learned_words": [], "learner_heard": ""}`;
+{"correction": null, "reply_de": "...", "reply_en": "English translation", "new_words": [{"de": "...", "en": "..."}], "glossary": [], "learner_used": [{"w": "list entry", "ok": true}], "learner_new": [{"w": "dictionary form", "en": "meaning"}], "english_words": [], "learned_words": [], "learner_heard": ""}`;
 // The word lists are refreshed every 8 of the learner's messages (and when the level changes), not on every turn.
 function chatSnapshot(){
   const mine = turns.filter(t => t.role === "user").length;
@@ -1470,7 +1469,7 @@ async function ask(userEl, userText, media){
     if (Array.isArray(d.learned_words) && d.learned_words.length) { const n = addLearned(d.learned_words); if (n) toast(`Added ${n} new word${n === 1 ? "" : "s"} to your list`); }
     if (userEl) { markUser(userEl, d.correction); if (d.correction && d.correction.corrected) fixes.push({ you: userText, better: d.correction.corrected, why: d.correction.note || "" }); }
     (d.new_words || []).forEach(w => w && w.de && newWords.push({ de: String(w.de), en: String(w.en || "") }));
-    trackUsage(userEl ? d.learner_used : null, d.lena_used);
+    trackUsage(userEl ? d.learner_used : null);
     if (userEl) learnFromLearner(d.learner_new);
     if (userEl && session.mode === "story" && session.pre && !session.done) { const next = tellStoryPart({ de: d.reply_de, en: d.reply_en || "", glossary: d.glossary, new_words: d.new_words }); d.reply_de = next.reply_de; d.reply_en = next.reply_en; }
     turns.push({ role: "assistant", content: d.reply_de });
@@ -1856,7 +1855,7 @@ function seedWords(){
 }
 
 /* ---------- word warmth: how well each word is known ---------- */
-// Per word: s = times you said it, c = said correctly, x = said wrongly, l = heard from Lena,
+// Per word: s = times you said it, c = said correctly, x = said wrongly, l = met (added or introduced; not used for warmth),
 // vo / vm = drill right / missed, k = looked up, t = last activity (ms).
 const DAY = 86400000;
 const HEAT = { cold: { label: "Cold", c: "var(--cold)" }, cool: { label: "Cool", c: "var(--cool)" }, warm: { label: "Warm", c: "var(--warm)" }, hot: { label: "Hot", c: "var(--hot)" } };
@@ -1865,7 +1864,7 @@ function stat(w){ const k = w.toLowerCase(); S.stats = S.stats || {}; return S.s
 function bump(w, f, n = 1){ const st = stat(w); st[f] = (st[f] || 0) + n; st.t = Date.now(); }
 function warmth(w){
   const st = (S.stats || {})[w.toLowerCase()]; if (!st) return 0;
-  const pts = 12 * (st.c || 0) + 8 * (st.vo || 0) + 1.5 * (st.l || 0) - 6 * (st.x || 0) - 5 * (st.vm || 0) - 3 * (st.k || 0);
+  const pts = 12 * (st.c || 0) + 8 * (st.vo || 0) - 6 * (st.x || 0) - 5 * (st.vm || 0) - 3 * (st.k || 0);
   const base = 100 * (1 - Math.exp(-Math.max(0, pts) / 45));
   const days = st.t ? (Date.now() - st.t) / DAY : 0;
   return Math.round(base * (0.55 + 0.45 * Math.exp(-days / 21)));
@@ -2004,12 +2003,12 @@ function focusWords(n = 8){
   const scored = allWords().filter(w => (bankOf(w) || {}).tag !== "g").map(w => [w, importance(w) * (1 - warmth(w) / 100) + sameArea(w) + Math.random() * 15]).sort((a, b) => b[1] - a[1]);
   return scored.slice(0, n).map(x => x[0]);
 }
-function trackUsage(learner, lena){
+// Only the learner's own words count (said or typed): this feeds competency and weak-word tracking.
+function trackUsage(learner){
   let changed = false;
   const used = [];
   (Array.isArray(learner) ? learner : []).forEach(u => { const w = entryFor(u && u.w); if (!w) return; bump(w, "s"); bump(w, u.ok === false ? "x" : "c"); used.push(w); changed = true; });
   noteInterest(used);
-  (Array.isArray(lena) ? lena : []).forEach(x => { const w = entryFor(x); if (w) { bump(w, "l"); changed = true; } });
   if (changed) persist("stats");
 }
 const ago = t => { if (!t) return "never"; const d = Math.floor((Date.now() - t) / DAY); return d <= 0 ? "today" : d === 1 ? "yesterday" : d + " days ago"; };
