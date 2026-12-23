@@ -158,10 +158,39 @@ ${t >= .5 ? braid(1, t) : ''}
 </g>`;
 }
 
+// ---------- rig parts (one-time source for rig/lena/scene.rml via `rive svg`) ----------
+// Every movable piece is its own group. A pivot is two nested groups: translate(p) then translate(-p), which `rive svg`
+// turns into a Node at p holding a Node at -p, so rotating or scaling the outer Node turns the piece about p.
+// Groups named *-solo become Rive Solos (one child shown at a time). Front view only.
+function rigSvg(){
+  const piv = (id, x, y, inner) => `<g id="${id}" transform="translate(${x} ${y})"><g id="${id}-art" transform="translate(${-x} ${-y})">${inner}</g></g>`;
+  const eyeSide = (side, cx) => piv(`eye-${side}`, cx, 170, `<g id="eye-${side}-blink-solo">
+<g id="eye-${side}-open"><g id="eye-${side}-mood-solo">${['normal', 'wide', 'happy', 'soft'].map(k => `<g id="eye-${side}-${k}">${eye(cx, 170, { kind: k }, false)}</g>`).join('')}</g></g>
+<g id="eye-${side}-half">${eye(cx, 170, { kind: 'normal', open: .45 }, false)}</g>
+<g id="eye-${side}-closed">${eye(cx, 170, { kind: 'closed' }, false)}</g></g>`);
+  const brow = (side, cx, d) => piv(`brow-${side}`, cx, 143, `<path d="${d}" stroke="${C.brow}" stroke-width="3" fill="none" stroke-linecap="round"/>`);
+  const EXPR_MOUTHS = ['rest', 'smile', 'grin', 'side', 'wavy', 'soft', 'ooh', 'gasp'];
+  const mouths = `<g id="mouth" transform="translate(150 203)">
+<g id="mouth-speech"><g id="mouth-speech-solo">${VISEMES.map(([k], i) => `<g id="viseme-${i}-${k}">${MOUTHS[k]}</g>`).join('')}</g></g>
+<g id="mouth-expr"><g id="mouth-expr-solo">${EXPR_MOUTHS.map(k => `<g id="expr-mouth-${k}">${MOUTHS[k]}</g>`).join('')}</g></g></g>`;
+  const braidP = side => piv(`braid-${side < 0 ? 'left' : 'right'}-swing`, side < 0 ? 86 : 214, 195, braid(side, 0));
+  const head = piv('head-bob', 150, 205, piv('head-tilt', 150, 205,
+    ears(0) + `<g id="face"><ellipse cx="150" cy="160" rx="62" ry="66" fill="${C.skin}"/></g>` + bangs(0) + headband(0) + cheeks(0, 1)
+    + freckles(0) + nose(0) + eyeSide('left', 126) + eyeSide('right', 174)
+    + brow('left', 126, 'M114 146 Q126 140 138 145') + brow('right', 174, 'M162 145 Q174 140 186 146') + mouths));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 320" width="300" height="320">${bg()}
+<g id="lena">${hairBack(0)}${braidP(-1)}${braidP(1)}${piv('breath', 150, 320, body())}${neck()}${head}</g></svg>\n`;
+}
+if (process.argv.includes('--rig-svg')) {
+  const out = path.join(__dirname, '..', 'art', 'lena', 'rig-parts.svg');
+  fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, rigSvg());
+  console.log('wrote art/lena/rig-parts.svg (convert with: rive svg)'); return;
+}
+
 // ---------- files ----------
 const OUT = path.join(__dirname, '..', 'art', 'lena');
 fs.mkdirSync(OUT, { recursive: true });
-const svg = (w, h, body, vb) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb || `0 0 ${w} ${h}`}" width="${w}" height="${h}">${body}</svg>\n`;
+const svg =(w, h, body, vb) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb || `0 0 ${w} ${h}`}" width="${w}" height="${h}">${body}</svg>\n`;
 fs.writeFileSync(path.join(OUT, 'lena-front.svg'), svg(300, 320, `<title>Lena, front, neutral (layers named for the rig)</title>` + lena()));
 fs.writeFileSync(path.join(OUT, 'lena-turn.svg'), svg(300, 320, `<title>Lena, slight turn</title>` + lena({ t: 1, expr: 'listening' })));
 

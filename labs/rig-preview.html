@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1013">
+<title>Lena rig test</title>
+<style>
+  :root { --bg:#0F1013; --fg:#EDEAE3; --dim:#8A8780; --gold:#E9B949; --line:#2A2B30; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:16px 16px 40px; }
+  h1 { font-size:20px; margin:4px 0 2px; } .sub { color:var(--dim); font-size:13px; margin:0 0 12px; }
+  .back { display:inline-block; color:var(--gold); text-decoration:none; font-size:14px; padding:4px 0 8px; }
+  #stage { width:100%; aspect-ratio:300/320; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#2F4A3A; }
+  canvas { width:100%; height:100%; display:block; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:16px 0 6px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:inherit; font-size:14px; border:1px solid var(--line); border-radius:999px; padding:8px 14px; background:#1C1D22; color:var(--fg); cursor:pointer; }
+  button.on { border-color:var(--gold); background:#3A2F12; }
+  select { width:100%; background:#17181C; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; }
+  #status, .note { font-size:12px; color:var(--dim); margin-top:6px; }
+  #mouthNow { font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" id="back" href="../">‹ Back to Lena</a>
+  <h1>Lena rig test</h1>
+  <p class="sub">The animated Lena (Rive). She breathes and blinks on her own; the buttons drive her the way a call will.</p>
+  <div id="stage"><canvas id="cv" width="600" height="640"></canvas></div>
+  <div id="status">Loading…</div>
+
+  <h2>Mood</h2>
+  <div class="btns" id="moods"></div>
+  <h2>Call state</h2>
+  <div class="btns" id="states"></div>
+  <h2>Gestures</h2>
+  <div class="btns" id="gestures"></div>
+  <h2>Speak (estimated from the text, phone voice)</h2>
+  <select id="sentence"></select>
+  <div class="btns" style="margin-top:8px"><button id="say">▶ Say it</button><button id="saySilent">▶ Mouth only</button></div>
+  <div class="note">Mouth: <span id="mouthNow">–</span>. Real calls will take the shapes from Lena's audio instead; this text estimate is the fallback.</div>
+  <h2>Mouth shapes</h2>
+  <div class="btns" id="mouths"></div>
+</main>
+<script src="https://unpkg.com/@rive-app/canvas@2"></script>
+<script>
+// Rig contract (see .claude/skills/lena-rig): view model "Lena" — numbers state, mouth, mouthOpen, mood, micLevel; triggers nod, headShake, laugh, sip, lookAway.
+const MOODS = ['neutral', 'amused', 'impressed', 'puzzled', 'sympathetic', 'surprised'];
+const STATES = ['ringing', 'greeting', 'listening', 'thinking', 'speaking', 'waiting', 'goodbye'];
+const MOUTHS = ['rest', 'm b p', 'f v w', 'a', 'e ä', 'i', 'o', 'u', 'ü ö', 'sch', 't d n', 'k g r'];
+const SENTENCES = ['Hallo! Ich bin Lena. Wie heißt du?', 'Über Nacht fährt der Zug nach München.', 'Schöne Grüße aus Köln, ich schreibe dir morgen.',
+  'Möchtest du noch ein Stück Kuchen?', 'Wir fahren um zwölf Uhr ab.', 'Pass auf, die Tür ist schon offen!'];
+const $ = id => document.getElementById(id);
+if (document.referrer.includes('/lena/')) $('back').onclick = e => { e.preventDefault(); history.back(); };
+
+let vmi = null;
+const num = (k, v) => { if (vmi) vmi.number(k).value = v; };
+const fire = k => { if (vmi) vmi.trigger(k).trigger(); };
+const mark = (box, i) => [...$(box).children].forEach((b, j) => b.classList.toggle('on', j === i));
+const addBtns = (box, names, fn) => names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => fn(i); $(box).appendChild(b); });
+
+addBtns('moods', MOODS, i => { num('mood', i); mark('moods', i); });
+addBtns('states', STATES, i => { stopTalk(); num('state', i); mark('states', i); });
+addBtns('gestures', ['nod', 'headShake', 'laugh'], i => fire(['nod', 'headShake', 'laugh'][i]));
+addBtns('mouths', MOUTHS, i => { stopTalk(); num('state', 4); mark('states', 4); num('mouth', i); $('mouthNow').textContent = i + ' ' + MOUTHS[i]; });
+SENTENCES.forEach(s => $('sentence').add(new Option(s, s)));
+
+const r = new rive.Rive({
+  src: 'rig/lena.riv', canvas: $('cv'), autoplay: true, stateMachines: 'Lena', autoBind: true,
+  layout: new rive.Layout({ fit: rive.Fit.Contain }),
+  onLoad: () => {
+    r.resizeDrawingSurfaceToCanvas(); vmi = r.viewModelInstance;
+    $('status').textContent = vmi ? 'Ready.' : 'Loaded, but no view model was bound — the controls will do nothing.';
+    mark('moods', 0); mark('states', 2); num('state', 2);
+  },
+  onLoadError: e => { $('status').textContent = 'Could not load the rig: ' + (e && e.data || e); },
+});
+addEventListener('resize', () => r.resizeDrawingSurfaceToCanvas());
+
+// ---- text → mouth shapes (fallback estimate; the table is in the lena-lipsync skill) ----
+function visemes(text){
+  const s = text.toLowerCase(), out = [];
+  const front = 'eiäöülnr';
+  for (let i = 0; i < s.length;) {
+    const c = s[i], two = s.slice(i, i + 2), three = s.slice(i, i + 3), four = s.slice(i, i + 4);
+    const push = (v, ms, n) => { out.push([v, ms]); i += n; };
+    if (four === 'tsch') push(9, 110, 4);
+    else if (three === 'sch') push(9, 110, 3);
+    else if (two === 'ch') push(i > 0 && front.includes(s[i - 1]) ? 9 : 11, 90, 2);
+    else if (two === 'ie') push(5, 130, 2);
+    else if (two === 'pf') push(2, 90, 2);
+    else if (two === 'ng') push(11, 80, 2);
+    else if (two === 'ei' || two === 'ai') { out.push([3, 90]); push(5, 70, 2); }
+    else if (two === 'au') { out.push([3, 90]); push(7, 70, 2); }
+    else if (two === 'eu' || two === 'äu') { out.push([6, 90]); push(5, 70, 2); }
+    else if (c === 'h' && i > 0 && 'aeiouäöü'.includes(s[i - 1])) i++;      // silent h after a vowel
+    else if (c === s[i - 1] && /[a-zß]/.test(c)) i++;                         // double letter: one shape
+    else if ('a'.includes(c)) push(3, 110, 1);
+    else if ('eä'.includes(c)) push(4, 100, 1);
+    else if ('ij'.includes(c)) push(5, 90, 1);
+    else if ('o'.includes(c)) push(6, 110, 1);
+    else if ('u'.includes(c)) push(7, 100, 1);
+    else if ('üöy'.includes(c)) push(8, 120, 1);
+    else if ('mbp'.includes(c)) push(1, 80, 1);
+    else if ('fvw'.includes(c)) push(2, 80, 1);
+    else if ('tdnlszß'.includes(c)) push(10, 65, 1);
+    else if ('kgrhcqx'.includes(c)) push(11, 65, 1);
+    else if (/[.,!?;:]/.test(c)) push(0, 260, 1);
+    else if (c === ' ') push(0, 40, 1);
+    else i++;
+  }
+  return out;
+}
+let talkTimer = 0;
+function stopTalk(){ clearTimeout(talkTimer); talkTimer = 0; }
+function talk(text, rate){
+  stopTalk(); const seq = visemes(text); let k = 0;
+  num('state', 4); mark('states', 4);
+  const step = () => {
+    if (k >= seq.length) { num('mouth', 0); num('state', 5); mark('states', 5); $('mouthNow').textContent = '–'; talkTimer = 0; return; }
+    const [v, ms] = seq[k++]; num('mouth', v); $('mouthNow').textContent = v + ' ' + MOUTHS[v];
+    talkTimer = setTimeout(step, ms / rate);
+  };
+  step();
+}
+$('saySilent').onclick = () => talk($('sentence').value, 1);
+$('say').onclick = () => {
+  const text = $('sentence').value;
+  if (!('speechSynthesis' in window)) return talk(text, 1);
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 0.9;
+  const de = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('de')); if (de) u.voice = de;
+  u.onstart = () => talk(text, 0.9);
+  u.onend = () => { stopTalk(); num('mouth', 0); num('state', 5); mark('states', 5); };
+  speechSynthesis.speak(u);
+};
+</script>
+</body>
+</html>
