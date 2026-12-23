@@ -220,7 +220,7 @@ function level(an){ if (!an) return 0; const d = new Uint8Array(an.fftSize); an.
 // ---------- animated Lena (Rive rig; the orb stays as the fallback) ----------
 // Rig contract: view model numbers state (0 ringing, 1 greeting, 2 listening, 3 thinking, 4 speaking, 5 waiting, 6 goodbye), mouth (0–11), mood (0–5); triggers nod, headShake, laugh.
 const Lena = (() => {
-  let vm = null, r = null, lastMouth = -1, lastAt = 0, hold = 0;
+  let vm = null, r = null, lastMouth = -1, lastAt = 0, hold = 0, moodTimer = 0;
   const STATE = { idle: 5, ringing: 0, waiting: 5, listening: 2, thinking: 3, speaking: 4 };
   const num = (k, v) => { if (vm) try { vm.number(k).value = v; } catch {} };
   const fire = k => { if (vm) try { vm.trigger(k).trigger(); } catch {} };
@@ -249,7 +249,11 @@ const Lena = (() => {
   return {
     state(s, prev){ num("state", STATE[s] ?? 5); if (s !== "speaking") { num("mouth", 0); lastMouth = 0; }
       if (prev === "listening" && s === "thinking") fire("nod"); },
-    mood(m){ const k = MOODS.indexOf(m); if (k >= 0) num("mood", k); if (m === "amused" && Math.random() < .5) fire("laugh"); },
+    // a mood shows for a few seconds, then her face relaxes back to calm, as a person's does
+    mood(m){ const k = MOODS.indexOf(m); if (k < 0) return; clearTimeout(moodTimer); num("mood", k);
+      if (m === "amused" && Math.random() < .5) fire("laugh");
+      const hold = { amused: 4000, impressed: 3000, surprised: 2500, puzzled: 5000, sympathetic: 6000 }[m];
+      if (hold) moodTimer = setTimeout(() => num("mood", 0), hold); },
     frame(an){ if (!vm || !an) return; const now = performance.now(); if (now - lastAt < 70) return; lastAt = now;
       let k = shapeFrom(an); if (k === lastMouth) return;
       if (k === 0 && lastMouth > 0 && ++hold < 2) return; hold = 0; // let a closing mouth linger one beat

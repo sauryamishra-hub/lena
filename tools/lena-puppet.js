@@ -14,7 +14,7 @@ const W = L.artboard[0], H = L.artboard[1];
 // ---------- poses (what the preview and the rig show for each mood/state) ----------
 const MOODS = [
   ['neutral', { brow: [[0, 0], [0, 0]], eye: 'normal', mouth: 'rest', blush: .55 }],
-  ['amused', { brow: [[-3, 0], [-3, 0]], eye: 'happy', mouth: 'grin', blush: .9 }],
+  ['amused', { brow: [[-3, 0], [-3, 0]], eye: 'normal', mouth: 'grin', blush: .9 }],
   ['impressed', { brow: [[-9, 0], [-9, 0]], eye: 'wide', mouth: 'ooh', blush: .6 }],
   ['puzzled', { brow: [[2, -8], [-10, 6]], eye: 'normal', mouth: 'wavy', blush: .5, tilt: 5 }],
   ['sympathetic', { brow: [[-2, 12], [-2, -12]], eye: 'soft', mouth: 'soft', blush: .65 }],
@@ -286,12 +286,16 @@ ${viewModel()}
       for (let i = 0; i <= 11; i++) { const t = i / 11, fr = l.start + Math.round(t * dur); xs.push(kd(+(l.x0 + 260 * t + 35 * Math.sin(t * 9)).toFixed(1), fr, 'linear')); ys.push(kd(+(-30 + (H + 60) * t).toFixed(1), fr, 'linear')); rs.push(kd(+(Math.sin(t * 9) * 1.2 + t * 3).toFixed(3), fr, 'linear')); os.push(kd(i === 0 || i === 11 ? 0 : .95, fr, 'linear')); }
       sceneBody.push(obj(l.id, prop('x', xs.join('')), prop('y', ys.join('')), prop('rotation', rs.join('')), prop('opacity', os.join('')))); }
     const scene = AN('scene', SD, sceneBody.join(''), true);
+    const mk = (pts, base = 0) => pts.map(([fr, v]) => kd(+(base + v).toFixed(3), fr, 'cubic')).join('');
+    const micro = AN('micro', 1080, obj(I['brows-talk'], prop('y', mk([[0, 0], [190, 0], [205, -3], [245, -3], [262, 0], [640, 0], [652, -2], [668, 0], [900, 0], [915, -2.5], [960, -2.5], [978, 0], [1080, 0]])))
+      + obj(I['mouth-expr'], prop('scaleX', mk([[0, 1], [380, 1], [400, 1.07], [520, 1.07], [545, 1], [800, 1], [815, 1.04], [880, 1.04], [900, 1], [1080, 1]])), prop('y', mk([[0, 0], [380, 0], [400, -.8], [520, -.8], [545, 0], [1080, 0]]))), true);
     const layer = (name, entry, any, states) => `<StateMachineLayer name="${name}" id="${S()}"><AnyState x="0" y="-120">${any}</AnyState><ExitState x="0" y="300"/><EntryState x="0" y="0"><StateTransition stateToId="${entry}"/></EntryState>${states}</StateMachineLayer>`;
     const st = (sid, an, x, y, inner = '', extra = '') => `<AnimationState x="${x}" y="${y}" animationId="${an}" id="${sid}"${extra}>${inner}</AnimationState>`;
-    const sWind = S(), sLook = S(), sScene = S(), sTalkOff = S(), sTalk = S(), sIdle = S(), sBlink = S(), sMood = moodA.map(() => S()), sState = stateA.map(() => S()), sNone = S(), sExpr = S(), sVis = visA.map(() => S()), sG = S(), sGs = [S(), S(), S()];
+    const sMicro = S(), sWind = S(), sLook = S(), sScene = S(), sTalkOff = S(), sTalk = S(), sIdle = S(), sBlink = S(), sMood = moodA.map(() => S()), sState = stateA.map(() => S()), sNone = S(), sExpr = S(), sVis = visA.map(() => S()), sG = S(), sGs = [S(), S(), S()];
     const back = `<StateTransition stateToId="${sG}" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>`;
     return `<StateMachine name="Lena" id="0:60">
 ${layer('Idle', sIdle, '', st(sIdle, idle, 160, 0))}
+${layer('Micro', sMicro, '', st(sMicro, micro, 160, 0))}
 ${layer('Wind', sWind, '', st(sWind, wind, 160, 0))}
 ${layer('Look', sLook, '', st(sLook, look, 160, 0))}
 ${layer('Scene', sScene, '', st(sScene, scene, 160, 0))}
