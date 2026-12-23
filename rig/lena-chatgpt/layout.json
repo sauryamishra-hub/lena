@@ -1,0 +1,270 @@
+{
+ "artboard": [
+  600,
+  640
+ ],
+ "hero": "incoming/chatgpt/hero.png",
+ "headPivot": [
+  300,
+  340
+ ],
+ "bodyPivot": [
+  300,
+  640
+ ],
+ "parts": {
+  "background": {
+   "src": "incoming/chatgpt/background.png",
+   "s": 0.64,
+   "x": 300,
+   "y": 320
+  },
+  "hairBack": {
+   "src": "cuts/chatgpt/parts-hair-1.png",
+   "s": 0.6,
+   "x": 300,
+   "y": 215
+  },
+  "head": {
+   "src": "cuts/chatgpt/parts-face-0.png",
+   "s": 0.42,
+   "x": 300,
+   "y": 250
+  },
+  "blushL": {
+   "src": "cuts/chatgpt/parts-face-10.png",
+   "s": 0.32,
+   "x": 240,
+   "y": 250,
+   "a": 0.9
+  },
+  "blushR": {
+   "src": "cuts/chatgpt/parts-face-11.png",
+   "s": 0.32,
+   "x": 360,
+   "y": 250,
+   "a": 0.9
+  },
+  "nose": {
+   "src": "cuts/chatgpt/parts-face-9.png",
+   "s": 0.22,
+   "x": 300,
+   "y": 238,
+   "blend": [
+    10,
+    60
+   ]
+  },
+  "eyeOpenL": {
+   "src": "cuts/chatgpt/parts-face-1.png",
+   "s": 0.33,
+   "x": 250,
+   "y": 205,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeOpenR": {
+   "src": "cuts/chatgpt/parts-face-2.png",
+   "s": 0.33,
+   "x": 350,
+   "y": 205,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeHalfL": {
+   "src": "cuts/chatgpt/parts-face-3.png",
+   "s": 0.33,
+   "x": 250,
+   "y": 205,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeHalfR": {
+   "src": "cuts/chatgpt/parts-face-4.png",
+   "s": 0.33,
+   "x": 350,
+   "y": 205,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeClosedL": {
+   "src": "cuts/chatgpt/parts-face-5.png",
+   "s": 0.33,
+   "x": 250,
+   "y": 205,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeClosedR": {
+   "src": "cuts/chatgpt/parts-face-6.png",
+   "s": 0.33,
+   "x": 350,
+   "y": 205,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "browL": {
+   "src": "cuts/chatgpt/parts-face-8.png",
+   "s": 0.3,
+   "x": 250,
+   "y": 169
+  },
+  "browR": {
+   "src": "cuts/chatgpt/parts-face-7.png",
+   "s": 0.3,
+   "x": 350,
+   "y": 169
+  },
+  "bangs": {
+   "src": "cuts/chatgpt/parts-hair-0.png",
+   "s": 0.6,
+   "x": 300,
+   "y": 178
+  },
+  "headband": {
+   "src": "cuts/chatgpt/parts-hair-4.png",
+   "s": 0.5,
+   "x": 300,
+   "y": 112
+  },
+  "cloak": {
+   "src": "cuts/chatgpt/parts-body-1.png",
+   "s": 0.58,
+   "x": 300,
+   "y": 485
+  },
+  "collar": {
+   "src": "cuts/chatgpt/parts-body-0.png",
+   "s": 0.6,
+   "x": 300,
+   "y": 432
+  },
+  "brooch": {
+   "src": "cuts/chatgpt/parts-body-2.png",
+   "s": 0.2,
+   "x": 300,
+   "y": 472
+  },
+  "braidL": {
+   "src": "cuts/chatgpt/parts-hair-2.png",
+   "s": 0.55,
+   "x": 182,
+   "y": 270,
+   "oy": 0.04
+  },
+  "braidR": {
+   "src": "cuts/chatgpt/parts-hair-3.png",
+   "s": 0.55,
+   "x": 418,
+   "y": 270,
+   "oy": 0.04
+  },
+  "freckles": {
+   "src": "cuts/chatgpt/parts-face-12.png",
+   "s": 0.42,
+   "x": 300,
+   "y": 236,
+   "a": 0.8
+  }
+ },
+ "mouths": {
+  "src": "incoming/chatgpt/mouths.png",
+  "grid": [
+   6,
+   2
+  ],
+  "band": [
+   0.1,
+   0.7,
+   1.15,
+   1.05,
+   0.45
+  ],
+  "s": 0.33
+ },
+ "mouthAt": [
+  300,
+  268
+ ],
+ "exprMouths": {
+  "rest": {
+   "m": 0
+  },
+  "smile": {
+   "m": 0
+  },
+  "grin": {
+   "m": 4
+  },
+  "side": {
+   "m": 1,
+   "r": -6,
+   "dx": 4
+  },
+  "wavy": {
+   "m": 1,
+   "r": 3
+  },
+  "soft": {
+   "m": 0,
+   "sx": 0.9
+  },
+  "ooh": {
+   "m": 6
+  },
+  "gasp": {
+   "m": 3
+  }
+ },
+ "order": [
+  "background",
+  "hairBack",
+  "head",
+  "blushL",
+  "blushR",
+  "freckles",
+  "nose",
+  "mouth",
+  "eyes",
+  "brows",
+  "bangs",
+  "headband",
+  "cloak",
+  "collar",
+  "brooch",
+  "braidL",
+  "braidR"
+ ],
+ "headGroup": [
+  "hairBack",
+  "head",
+  "blushL",
+  "blushR",
+  "freckles",
+  "nose",
+  "mouth",
+  "eyes",
+  "brows",
+  "bangs",
+  "headband"
+ ],
+ "bodyGroup": [
+  "cloak",
+  "collar",
+  "brooch",
+  "braidL",
+  "braidR"
+ ]
+}

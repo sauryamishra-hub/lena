@@ -1,0 +1,301 @@
+{
+ "artboard": [
+  600,
+  640
+ ],
+ "hero": "incoming/gemini/hero.png",
+ "headPivot": [
+  300,
+  340
+ ],
+ "bodyPivot": [
+  300,
+  640
+ ],
+ "parts": {
+  "background": {
+   "src": "incoming/gemini/background.png",
+   "s": 0.8,
+   "x": 300,
+   "y": 320
+  },
+  "hairBack": {
+   "src": "cuts/gemini/parts-hair-0.png",
+   "s": 1.05,
+   "x": 300,
+   "y": 330
+  },
+  "head": {
+   "src": "cuts/gemini/parts-face-0.png",
+   "s": 0.91,
+   "x": 300,
+   "y": 250
+  },
+  "blushL": {
+   "src": "cuts/gemini/parts-face-9.png",
+   "s": 0.6,
+   "x": 240,
+   "y": 258,
+   "a": 0.7,
+   "mode": "multiply"
+  },
+  "blushR": {
+   "src": "cuts/gemini/parts-face-10.png",
+   "s": 0.6,
+   "x": 360,
+   "y": 258,
+   "a": 0.7,
+   "mode": "multiply"
+  },
+  "freckles": {
+   "src": "cuts/gemini/parts-face-8.png",
+   "s": 0.55,
+   "x": 300,
+   "y": 240,
+   "a": 1,
+   "mode": "multiply"
+  },
+  "nose": {
+   "src": "cuts/gemini/parts-face-7.png",
+   "s": 0.55,
+   "x": 300,
+   "y": 245,
+   "blend": [
+    10,
+    60
+   ]
+  },
+  "eyeOpenL": {
+   "src": "cuts/gemini/parts-face-1.png",
+   "s": 0.66,
+   "x": 250,
+   "y": 208,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeOpenR": {
+   "src": "cuts/gemini/parts-face-2.png",
+   "s": 0.66,
+   "x": 350,
+   "y": 208,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeHalfL": {
+   "src": "cuts/gemini/parts-face-3.png",
+   "s": 0.66,
+   "x": 250,
+   "y": 208,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeHalfR": {
+   "src": "cuts/gemini/parts-face-4.png",
+   "s": 0.66,
+   "x": 350,
+   "y": 208,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeClosedL": {
+   "src": "cuts/gemini/parts-face-5.png",
+   "s": 0.66,
+   "x": 250,
+   "y": 208,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "eyeClosedR": {
+   "src": "cuts/gemini/parts-face-6.png",
+   "s": 0.66,
+   "x": 350,
+   "y": 208,
+   "blend": [
+    30,
+    95
+   ]
+  },
+  "browL": {
+   "src": "cuts/gemini/parts-face-11.png",
+   "s": 0.55,
+   "x": 250,
+   "y": 176
+  },
+  "browR": {
+   "src": "cuts/gemini/parts-face-12.png",
+   "s": 0.55,
+   "x": 350,
+   "y": 176
+  },
+  "bangs": {
+   "src": "cuts/gemini/parts-hair-1.png",
+   "s": 1.1,
+   "x": 300,
+   "y": 165
+  },
+  "headband": {
+   "src": "cuts/gemini/parts-hair-4.png",
+   "s": 1,
+   "x": 300,
+   "y": 118
+  },
+  "cloak": {
+   "src": "cuts/gemini/parts-body-0.png",
+   "s": 1.05,
+   "x": 300,
+   "y": 482,
+   "fadeTop": 70
+  },
+  "collarL": {
+   "src": "cuts/gemini/parts-body-1.png",
+   "s": 1.05,
+   "x": 208,
+   "y": 438
+  },
+  "collarR": {
+   "src": "cuts/gemini/parts-body-2.png",
+   "s": 1.05,
+   "x": 392,
+   "y": 438
+  },
+  "brooch": {
+   "src": "cuts/gemini/parts-body-3.png",
+   "s": 0.28,
+   "x": 300,
+   "y": 486
+  },
+  "braidL": {
+   "src": "cuts/gemini/parts-hair-2.png",
+   "s": 0.88,
+   "x": 192,
+   "y": 300,
+   "oy": 0.04,
+   "fadeTop": 60
+  },
+  "braidR": {
+   "src": "cuts/gemini/parts-hair-3.png",
+   "s": 0.88,
+   "x": 408,
+   "y": 300,
+   "oy": 0.04,
+   "fadeTop": 60
+  }
+ },
+ "mouths": {
+  "src": "incoming/gemini/mouths.png",
+  "grid": [
+   6,
+   2
+  ],
+  "band": [
+   [
+    0.5,
+    0.8,
+    1.12,
+    1.05,
+    0.5,
+    0.22,
+    0.78,
+    18,
+    260
+   ],
+   [
+    0.3,
+    0.66,
+    1.12,
+    1.05,
+    0.5,
+    0.22,
+    0.78,
+    18,
+    260
+   ]
+  ],
+  "s": 0.55
+ },
+ "mouthAt": [
+  300,
+  278
+ ],
+ "exprMouths": {
+  "rest": {
+   "m": 0
+  },
+  "smile": {
+   "m": 0
+  },
+  "grin": {
+   "m": 5
+  },
+  "side": {
+   "m": 1,
+   "r": -6,
+   "dx": 4
+  },
+  "wavy": {
+   "m": 1,
+   "r": 3
+  },
+  "soft": {
+   "m": 0,
+   "sx": 0.9
+  },
+  "ooh": {
+   "m": 6
+  },
+  "gasp": {
+   "m": 3
+  }
+ },
+ "order": [
+  "background",
+  "hairBack",
+  "head",
+  "blushL",
+  "blushR",
+  "freckles",
+  "nose",
+  "mouth",
+  "eyes",
+  "brows",
+  "bangs",
+  "headband",
+  "cloak",
+  "collarL",
+  "collarR",
+  "brooch",
+  "braidL",
+  "braidR"
+ ],
+ "headGroup": [
+  "hairBack",
+  "head",
+  "blushL",
+  "blushR",
+  "freckles",
+  "nose",
+  "mouth",
+  "eyes",
+  "brows",
+  "bangs",
+  "headband"
+ ],
+ "bodyGroup": [
+  "cloak",
+  "collarL",
+  "collarR",
+  "brooch",
+  "braidL",
+  "braidR"
+ ]
+}

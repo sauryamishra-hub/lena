@@ -1,2 +1,5 @@
 node_modules/
 tests/.build/
+
+# puppet previews: rebuilt by tools/lena-puppet.js <set> preview
+art/rig-shots/*/preview-*.png
