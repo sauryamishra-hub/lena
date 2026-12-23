@@ -40,3 +40,9 @@ surprised (wide eyes, brows high, open mouth). Blink: open → half → closed.
 - Must not resemble a known character (Disney, DreamWorks, Duolingo's cast, game mascots). Check new outfits and
   hair against well-known ones before adding them.
 - No big cartoon "bounce": restraint, small movements. Never mocks a mistake; corrections stay on the caption line.
+
+## Better art from other AIs (in progress, 23 Dec 2026)
+Saurya wants higher-quality art than the hand-coded drawing. The prompt pack for other image AIs (ChatGPT, Gemini,
+Midjourney, Recraft) is `G:\My Drive\German\claude\lena-art-prompts.md`; results land in
+`G:\My Drive\German\lena-art\incoming\<tool>\`. Compare them with `art/lena/model-sheet.png` and the rig shots,
+then rig the chosen art (SVG parts → `rive svg`; PNG parts → Rive images with pivots/meshes).
