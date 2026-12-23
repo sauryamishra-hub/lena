@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F1013">
-<title>Lena voice test (Gemini Live)</title>
+<title>Video call with Lena (Gemini Live)</title>
 <style>
   :root { --bg:#0F1013; --fg:#EDEAE3; --dim:#8A8780; --gold:#E9B949; --red:#E5484D; --line:#2A2B30; }
   * { box-sizing:border-box; }
@@ -19,15 +19,18 @@
   textarea { min-height:110px; font-size:13px; }
   .row { display:flex; gap:10px; } .row > * { flex:1; }
   .chk { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; color:var(--fg); } .chk input { width:auto; }
-  #stage { position:relative; height:46vh; min-height:280px; border-radius:16px; background:radial-gradient(circle at 50% 40%, #23242B, #0B0C0F 70%); overflow:hidden; border:1px solid var(--line); }
-  #status { position:absolute; top:12px; left:14px; font-size:13px; color:var(--dim); }
-  #timer { position:absolute; top:12px; right:14px; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  #stage { position:relative; height:58vh; min-height:320px; border-radius:16px; background:radial-gradient(circle at 50% 40%, #23242B, #0B0C0F 70%); overflow:hidden; border:1px solid var(--line); }
+  #lenaCv { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0; transition:opacity .6s; }
+  #stage.rig #lenaCv { opacity:1; } #stage.rig #orb { display:none; }
+  #status, #timer { position:absolute; top:10px; font-size:13px; color:#E8E4DA; background:rgba(0,0,0,.45); padding:2px 9px; border-radius:999px; z-index:2; }
+  #status { left:12px; } #timer { right:12px; font-variant-numeric:tabular-nums; }
+  #stage.rig #mood { display:none; }
   #orb { position:absolute; left:50%; top:42%; width:110px; height:110px; margin:-55px 0 0 -55px; border-radius:50%; background:#D52B1E; transition:transform .08s linear, background .3s; }
   #orb.listening { background:#3A3B42; box-shadow:0 0 0 4px var(--gold); }
   #orb.thinking { animation:pulse 1.2s ease-in-out infinite; background:#5A3A1E; }
   @keyframes pulse { 50% { transform:scale(.9); opacity:.7; } }
   #mood { position:absolute; left:0; right:0; top:calc(42% + 66px); text-align:center; font-size:13px; color:var(--gold); }
-  #caps { position:absolute; left:0; right:0; bottom:0; padding:40px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
+  #caps { position:absolute; z-index:2; left:0; right:0; bottom:0; padding:40px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
   .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
   #controls { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:rgba(15,16,19,.96); border-top:1px solid var(--line); }
   button { font:inherit; border:0; border-radius:999px; padding:12px 18px; background:#26272D; color:var(--fg); cursor:pointer; }
@@ -48,8 +51,8 @@
 <body>
 <main>
   <a class="back" href="../" onclick="if (history.length > 1 && /\/lena\//.test(document.referrer)) { history.back(); return false; }">‹ Back to Lena</a>
-  <h1>Lena voice test</h1>
-  <p class="sub">Phase 1 of the video call plan: talk to Gemini Live, no animation. Is it quick and natural enough?</p>
+  <h1>Video call with Lena</h1>
+  <p class="sub">Talk live with Lena (Gemini Live). Her face follows the call: she listens, thinks, speaks with her own voice and shows how she feels.</p>
 
   <details id="setupBox">
     <summary>Setup</summary>
@@ -79,6 +82,7 @@
 
   <div id="stage">
     <div id="status">Not connected</div><div id="timer">0:00</div>
+    <canvas id="lenaCv"></canvas>
     <div id="orb"></div><div id="mood"></div>
     <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div></div>
   </div>
@@ -100,6 +104,7 @@
   <button id="say" disabled title="Send a typed line">Type</button>
 </div>
 
+<script src="https://unpkg.com/@rive-app/canvas@2"></script>
 <script src="../vocab.js"></script>
 <script src="../dict.js"></script>
 <script src="lab-words.js"></script>
@@ -212,10 +217,51 @@ async function startMic(){
 function stopMic(){ sending = false; try { micSrc && micSrc.disconnect(); micNode && micNode.disconnect(); } catch {} if (mic) mic.getTracks().forEach(t => t.stop()); mic = micNode = micSrc = micAnalyser = null; }
 function level(an){ if (!an) return 0; const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 64); }
 
+// ---------- animated Lena (Rive rig; the orb stays as the fallback) ----------
+// Rig contract: view model numbers state (0 ringing, 1 greeting, 2 listening, 3 thinking, 4 speaking, 5 waiting, 6 goodbye), mouth (0–11), mood (0–5); triggers nod, headShake, laugh.
+const Lena = (() => {
+  let vm = null, r = null, lastMouth = -1, lastAt = 0, hold = 0;
+  const STATE = { idle: 5, ringing: 0, waiting: 5, listening: 2, thinking: 3, speaking: 4 };
+  const num = (k, v) => { if (vm) try { vm.number(k).value = v; } catch {} };
+  const fire = k => { if (vm) try { vm.trigger(k).trigger(); } catch {} };
+  try {
+    if (window.rive) {
+      r = new rive.Rive({ src: "rig/lena-chatgpt.riv", canvas: $("lenaCv"), autoplay: true, stateMachines: "Lena", autoBind: true,
+        layout: new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter }),
+        onLoad: () => { r.resizeDrawingSurfaceToCanvas(); vm = r.viewModelInstance; if (vm) { $("stage").classList.add("rig"); num("state", STATE[state] ?? 5); } log("Lena rig " + (vm ? "ready" : "loaded without a view model")); },
+        onLoadError: () => log("Lena rig did not load; showing the orb") });
+      addEventListener("resize", () => r && r.resizeDrawingSurfaceToCanvas());
+    }
+  } catch (e) { log("Lena rig failed: " + e.message); }
+  // mouth shape from her voice: loudness opens the mouth, the balance of low and high sound picks the shape
+  let fd = null, td = null;
+  function shapeFrom(an){
+    if (!fd || fd.length !== an.frequencyBinCount) { fd = new Float32Array(an.frequencyBinCount); td = new Uint8Array(an.fftSize); }
+    an.getByteTimeDomainData(td); let m = 0; for (const v of td) m = Math.max(m, Math.abs(v - 128)); const lv = Math.min(1, m / 64);
+    if (lv < .06) return 0;
+    an.getFloatFrequencyData(fd); const hz = an.context.sampleRate / an.fftSize; let e = 0, c = 0; // dB → power, so loud bands count properly
+    for (let i = Math.floor(150 / hz); i < Math.min(fd.length, 6000 / hz); i++) { const p = Math.pow(10, fd[i] / 10); e += p; c += p * i * hz; }
+    const cen = e ? c / e : 1000;
+    if (cen > 2800) return lv < .35 ? 9 : 5;          // hissy: sch, or i
+    if (cen < 800) return lv > .45 ? 6 : 7;           // low and round: o, u
+    return lv > .5 ? 3 : lv > .28 ? 4 : (Math.random() < .5 ? 10 : 11); // open a, e, or a quick t d n / k g
+  }
+  return {
+    state(s, prev){ num("state", STATE[s] ?? 5); if (s !== "speaking") { num("mouth", 0); lastMouth = 0; }
+      if (prev === "listening" && s === "thinking") fire("nod"); },
+    mood(m){ const k = MOODS.indexOf(m); if (k >= 0) num("mood", k); if (m === "amused" && Math.random() < .5) fire("laugh"); },
+    frame(an){ if (!vm || !an) return; const now = performance.now(); if (now - lastAt < 70) return; lastAt = now;
+      let k = shapeFrom(an); if (k === lastMouth) return;
+      if (k === 0 && lastMouth > 0 && ++hold < 2) return; hold = 0; // let a closing mouth linger one beat
+      lastMouth = k; num("mouth", k); },
+    _vm: () => vm,
+  };
+})();
+
 // ---------- UI state ----------
 let state = "idle";
 function setState(s){
-  state = s; const orb = $("orb");
+  const prev = state; state = s; const orb = $("orb"); Lena.state(s, prev);
   orb.className = s === "listening" ? "listening" : s === "thinking" ? "thinking" : "";
   $("status").textContent = { idle: "Not connected", ringing: "Calling…", waiting: "Lena is waiting", listening: "Listening — tap Talk again to send", thinking: "Lena is thinking…", speaking: "Lena is speaking" }[s] || s;
   if ($("turns").value === "tap") { $("mic").classList.toggle("on", s === "listening"); $("mic").textContent = s === "listening" ? "Send" : "Talk"; }
@@ -224,6 +270,7 @@ let youLine = "", lenaLine = "";
 function showCaps(){ $("capYou").innerHTML = youLine ? '<span class="who">You</span>' + esc(youLine) : ""; $("capLena").innerHTML = lenaLine ? '<span class="who">Lena</span>' + esc(lenaLine) : ""; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 (function anim(){ const lv = state === "listening" ? level(micAnalyser) : state === "speaking" ? level(outAnalyser) : 0;
+  Lena.frame(state === "speaking" ? outAnalyser : null);
   $("mic").style.setProperty("--lvl", lv.toFixed(2)); if (state === "speaking" || state === "listening") $("orb").style.transform = `scale(${1 + lv * .35})`; else if (state !== "thinking") $("orb").style.transform = "";
   requestAnimationFrame(anim); })();
 let callStart = 0; setInterval(() => { if (!callStart) return; const s = Math.floor((Date.now() - callStart) / 1000); $("timer").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 500);
@@ -308,7 +355,7 @@ function onServerContent(c){
 function onToolCall(tc){
   const responses = [];
   for (const f of tc.functionCalls || []) {
-    if (f.name === "set_mood") { const mood = f.args && f.args.mood; $("mood").textContent = mood ? "mood: " + mood : ""; lenaTurnHasMood = true; log("mood →", mood); }
+    if (f.name === "set_mood") { const mood = f.args && f.args.mood; $("mood").textContent = mood ? "mood: " + mood : ""; Lena.mood(mood); lenaTurnHasMood = true; log("mood →", mood); }
     responses.push({ id: f.id, name: f.name, response: { result: "ok" } });
   }
   if (responses.length) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
