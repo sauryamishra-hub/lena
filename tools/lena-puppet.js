@@ -48,20 +48,31 @@ const PARTS_PAGE = async p => p.evaluate(() => {
     return c; };
   window.out = async (c, type) => { const b = await c.convertToBlob(type === 'webp' ? { type: 'image/webp', quality: .9 } : {}); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); }); };
   // one mouth cell: find the lips, keep a soft oval around them, shift its skin to the head's skin
-  window.mouth = async (sheet, grid, k, band, skin, s) => {
+  window.mouth = async (sheet, grid, k, band, skin, s, join) => {
     const i = await load(sheet), [gc, gr] = grid; if (Array.isArray(band[0])) band = band[(k / gc) | 0]; const cw = i.width / gc, ch = i.height / gr, X0 = Math.round((k % gc) * cw) + 4, Y0 = Math.round(((k / gc) | 0) * ch) + 4, w = Math.round(cw) - 8, h = Math.round(ch) - 8;
     const c = new OffscreenCanvas(w, h), x = c.getContext('2d'); x.drawImage(i, X0, Y0, w, h, 0, 0, w, h); const d = x.getImageData(0, 0, w, h), D = d.data;
     const sk = [0, 1, 2].map(j => { const v = []; for (let y = 4; y < h * .25; y += 3) for (let xx = 4; xx < w - 4; xx += 3) v.push(D[(y * w + xx) * 4 + j]); v.sort((a, b) => a - b); return v[v.length >> 1]; });
     // the cell's skin: sample the cheeks beside the mouth row
     const sk2 = [0, 1, 2].map(j => { const v = []; const y0 = Math.round(h * (band[0] + band[1]) / 2); for (let y = y0 - 10; y < y0 + 10; y += 2) for (const xx of [6, 10, 14, w - 15, w - 11, w - 7]) v.push(D[(y * w + xx) * 4 + j]); v.sort((a, b) => a - b); return v[v.length >> 1]; });
-    const red0 = sk2[0] - sk2[1]; let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
-    for (let y = Math.round(h * band[0]); y < h * band[1]; y++) for (let xx = Math.round(w * (band[5] || .12)); xx < w * (band[6] || .88); xx++) { const q = (y * w + xx) * 4, r = D[q] - D[q + 1], dk = (sk2[0] + sk2[1] + sk2[2]) - (D[q] + D[q + 1] + D[q + 2]);
-      if (r - red0 > (band[7] || 26) || dk > (band[8] || 170)) { bx0 = Math.min(bx0, xx); by0 = Math.min(by0, y); bx1 = Math.max(bx1, xx); by1 = Math.max(by1, y); } }
+    // lip pixels anywhere in the band; then keep only what is joined to the middle of the cell
+    // (the band's x limits only say where the mouth's middle may be, not how wide it is)
+    const red0 = sk2[0] - sk2[1], yA = Math.round(h * band[0]), yB = Math.round(h * band[1]), M = new Uint8Array(w * h);
+    for (let y = yA; y < yB; y++) for (let xx = 2; xx < w - 2; xx++) { const q = (y * w + xx) * 4, r = D[q] - D[q + 1], dk = (sk2[0] + sk2[1] + sk2[2]) - (D[q] + D[q + 1] + D[q + 2]);
+      if (r - red0 > (band[7] || 26) || dk > (band[8] || 170)) M[y * w + xx] = 1; }
+    // close small gaps (teeth between lips, thin corners) so one mouth is one shape
+    const G = new Uint8Array(w * h); for (let y = yA; y < yB; y++) for (let xx = 3; xx < w - 3; xx++) { let on = 0; for (let dy = -3; dy <= 3 && !on; dy++) for (let dx = -3; dx <= 3; dx++) if (M[(y + dy) * w + xx + dx]) { on = 1; break; } G[y * w + xx] = on; }
+    const xL = Math.round(w * (band[5] || .12)), xR = Math.round(w * (band[6] || .88)), seen = new Uint8Array(w * h), stack = [];
+    for (let y = yA; y < yB; y++) for (let xx = Math.max(xL, Math.round(w * .4)); xx < Math.min(xR, Math.round(w * .6)); xx++) if (G[y * w + xx]) { seen[y * w + xx] = 1; stack.push(y * w + xx); }
+    let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+    if (!join) { stack.length = 0; for (let y = yA; y < yB; y++) for (let xx = xL; xx < xR; xx++) if (M[y * w + xx]) { bx0 = Math.min(bx0, xx); by0 = Math.min(by0, y); bx1 = Math.max(bx1, xx); by1 = Math.max(by1, y); } }
+    while (stack.length) { const p = stack.pop(), y = (p / w) | 0, xx = p % w;
+      if (M[p]) { bx0 = Math.min(bx0, xx); by0 = Math.min(by0, y); bx1 = Math.max(bx1, xx); by1 = Math.max(by1, y); }
+      for (const n of [p - 1, p + 1, p - w, p + w]) { const ny = (n / w) | 0; if (n >= 0 && n < w * h && ny >= yA && ny < yB && !seen[n] && G[n]) { seen[n] = 1; stack.push(n); } } }
     if (bx1 < 0) return null;
     const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2, rx = (bx1 - bx0) / 2 * (band[2] || 1.22) + 10, ry = (by1 - by0) / 2 * (band[3] || 1.25) + 8;
     for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const q = (y * w + xx) * 4, e = Math.hypot((xx - cx) / rx, (y - cy) / ry);
       for (let j = 0; j < 3; j++) D[q + j] = Math.max(0, Math.min(255, D[q + j] + (skin[j] - sk2[j])));
-      const f0 = band[4] || .55; D[q + 3] = e < f0 ? 255 : e > 1 ? 0 : Math.round(255 * Math.pow(1 - (e - f0) / (1 - f0), 1.6)); }
+      const f0 = band[4] || .55; if (e > f0) { const t = Math.min(1, (e - f0) / (1 - f0)); for (let j = 0; j < 3; j++) D[q + j] = Math.round(D[q + j] * (1 - t) + skin[j] * t); } D[q + 3] = e < f0 ? 255 : e > 1 ? 0 : Math.round(255 * Math.pow(1 - (e - f0) / (1 - f0), 1.6)); }
     x.putImageData(d, 0, 0);
     const ox = Math.max(0, Math.floor(cx - rx)), oy = Math.max(0, Math.floor(cy - ry)), ow = Math.min(w, Math.ceil(cx + rx)) - ox, oh = Math.min(h, Math.ceil(cy + ry)) - oy;
     const sw = Math.round(ow * s), sh = Math.round(oh * s), o = new OffscreenCanvas(sw, sh), ox2 = o.getContext('2d'); ox2.imageSmoothingQuality = 'high'; ox2.drawImage(c, ox, oy, ow, oh, 0, 0, sw, sh);
@@ -84,8 +95,8 @@ async function prepare(p){
   }
   const M = L.mouths; const sheetUrl = dataUrl(path.join(ART, M.src)); await p.evaluate(u => load(u).then(i => { IMG.mouthSheet = i; }), sheetUrl);
   for (let k = 0; k < 12; k++) {
-    const r = await p.evaluate(async ([g, k, b, sk, s]) => { IMG.__m = IMG.__m || IMG.mouthSheet; const m = await mouth('__m', g, k, b, sk, s); if (!m) return null; PC['mouth-' + k] = m.c; return { w: m.c.width, h: m.c.height, ax: m.ax, ay: m.ay, lipW: m.lipW }; },
-      [M.grid, k, M.band, skin, M.s]);
+    const r = await p.evaluate(async ([g, k, b, sk, s, j]) => { IMG.__m = IMG.__m || IMG.mouthSheet; const m = await mouth('__m', g, k, b, sk, s, j); if (!m) return null; PC['mouth-' + k] = m.c; return { w: m.c.width, h: m.c.height, ax: m.ax, ay: m.ay, lipW: m.lipW }; },
+      [M.grid, k, M.band, skin, M.s, !!M.join]);
     if (!r) throw new Error('no lips found in mouth ' + k);
     parts['mouth-' + k] = r;
   }
