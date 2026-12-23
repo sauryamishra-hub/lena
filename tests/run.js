@@ -890,10 +890,10 @@ const tests = {
     // Admin: Settings has Labs (beta) with the scene and the voice call test, opening inside Lena
     let r = await setup(b, { fb: true, state: { ...USER, adv: true }, uid: 'adm1', email: 'admin@example.com' });
     await r.p.waitForTimeout(900); await r.p.click('#setBtn'); await r.p.waitForTimeout(400);
-    const shown = await r.p.isVisible('#labsBox'), hrefs = [await r.p.getAttribute('#labScene', 'href'), await r.p.getAttribute('#labVoice', 'href'), await r.p.getAttribute('#labRig', 'href')];
+    const shown = await r.p.isVisible('#labsBox'), hrefs = [await r.p.getAttribute('#labScene', 'href'), await r.p.getAttribute('#labVoice', 'href'), await r.p.getAttribute('#labRig', 'href'), await r.p.getAttribute('#labCompare', 'href')];
     const targets = await r.p.evaluate(() => [...document.querySelectorAll('#labsBox a')].map(a => a.target || ''));
     await r.p.locator('#labsBox').scrollIntoViewIfNeeded(); await r.p.screenshot({ path: SHOTS + 'labs.png' });
-    check('T60a', 'Admin sees Labs (beta) in Settings with the scene, the voice call test and the rig test', shown && hrefs[0] === 'labs/scene.html' && hrefs[1] === 'labs/voice-test.html' && hrefs[2] === 'labs/rig-preview.html', JSON.stringify(hrefs));
+    check('T60a', 'Admin sees Labs (beta) in Settings with the scene, the voice call test, the rig test and the compare page', shown && hrefs[0] === 'labs/scene.html' && hrefs[1] === 'labs/voice-test.html' && hrefs[2] === 'labs/rig-preview.html' && hrefs[3] === 'labs/rig-compare.html', JSON.stringify(hrefs));
     check('T60b', 'Labs open inside Lena (same tab, so the Android app keeps them in the app)', targets.every(t => t === ''));
     check('T60c', 'No sideways scrolling with Labs shown', await overflow(r.p) <= 0);
     check('T60d', 'No JS errors', r.log.errs.length === 0, r.log.errs.join(' | '));
