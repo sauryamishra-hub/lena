@@ -42,3 +42,8 @@ Plays `rig/lena.riv` (27 KB) with the Rive web runtime. Buttons set her mood, ca
 the nod, head-shake and laugh gestures. "Say it" speaks a test sentence with the phone voice and moves her mouth
 from a text estimate (the real call will take the shapes from her audio). The rig's source is `rig/lena/scene.rml`;
 rebuild the file with `rive rig/lena --publish` and copy `rig/lena/build/lena.riv` here.
+
+## rig-compare.html — ChatGPT vs Gemini Lena
+
+Two cut-out puppet rigs built from AI art (`rig/lena-chatgpt`, `rig/lena-gemini`), side by side, driven by the same buttons. "I like this one" saves the pick in `localStorage.lenaArtPick`.
+Rebuild: `node tools/lena-puppet.js <set> preview neutral,amused` to check the layout, `node tools/lena-puppet.js <set> build`, then `rive rig/lena-<set> --publish` and copy `build/lena-<set>.riv` to `labs/rig/`. The source art and cuts live in Google Drive (`German/lena-art`), not in the repo; `tools/cut-parts.js` makes the cuts.
