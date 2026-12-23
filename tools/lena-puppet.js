@@ -90,15 +90,16 @@ async function prepare(p){
   const skin = L.skin || await p.evaluate(([u, f]) => skinAt(u, f[0], f[1]), [dataUrl(path.join(ART, L.parts.head.src)), L.skinSample || [.5, .6]]);
   for (const [name, d] of Object.entries(L.parts)) {
     const src = path.join(ART, d.src);
-    const [w, h] = await p.evaluate(async ([n, u, s, f, bl, ft]) => { const c = await scaled(u, s, f, bl, ft); PC[n] = c; return [c.width, c.height]; }, [name, dataUrl(src), d.s, !!d.flipY, d.blend ? [skin, d.blend[0], d.blend[1]] : null, d.fadeTop || 0]);
-    parts[name] = { w, h, ax: w * (d.ox ?? .5), ay: h * (d.oy ?? .5) };
+    const R = Math.max(1, Math.min(L.res || 1, 1 / d.s));
+    const [w, h] = await p.evaluate(async ([n, u, s, f, bl, ft]) => { const c = await scaled(u, s, f, bl, ft); PC[n] = c; return [c.width, c.height]; }, [name, dataUrl(src), d.s * R, !!d.flipY, d.blend ? [skin, d.blend[0] * R, d.blend[1]] : null, (d.fadeTop || 0) * R]);
+    parts[name] = { w, h, r: R, ax: w * (d.ox ?? .5), ay: h * (d.oy ?? .5) };
   }
-  const M = L.mouths; const sheetUrl = dataUrl(path.join(ART, M.src)); await p.evaluate(u => load(u).then(i => { IMG.mouthSheet = i; }), sheetUrl);
+  const M = L.mouths, MR = Math.max(1, Math.min(L.res || 1, 1 / M.s)); const sheetUrl = dataUrl(path.join(ART, M.src)); await p.evaluate(u => load(u).then(i => { IMG.mouthSheet = i; }), sheetUrl);
   for (let k = 0; k < 12; k++) {
     const r = await p.evaluate(async ([g, k, b, sk, s, j]) => { IMG.__m = IMG.__m || IMG.mouthSheet; const m = await mouth('__m', g, k, b, sk, s, j); if (!m) return null; PC['mouth-' + k] = m.c; return { w: m.c.width, h: m.c.height, ax: m.ax, ay: m.ay, lipW: m.lipW }; },
-      [M.grid, k, M.band, skin, M.s, !!M.join]);
+      [M.grid, k, M.band, skin, M.s * MR, !!M.join]);
     if (!r) throw new Error('no lips found in mouth ' + k);
-    parts['mouth-' + k] = r;
+    r.r = MR; r.ax0 = r.ax; parts['mouth-' + k] = r;
   }
   return { parts, skin };
 }
@@ -130,7 +131,7 @@ async function preview(poseNames){
         const pr = parts[it.part], bm = PC[it.part];
         x.save(); x.globalAlpha = it.a; if (it.mode === 'multiply') x.globalCompositeOperation = 'multiply';
         if (tilt && (headParts.has(it.part) || /^(eye|brow|mouth)/.test(it.part))) { x.translate(pivot[0], pivot[1]); x.rotate(tilt * Math.PI / 180); x.translate(-pivot[0], -pivot[1]); }
-        x.translate(it.x, it.y); x.rotate(it.r * Math.PI / 180); x.scale(it.sx, it.sy);
+        x.translate(it.x, it.y); x.rotate(it.r * Math.PI / 180); x.scale(it.sx / (pr.r || 1), it.sy / (pr.r || 1));
         const [ax, ay] = it.anchor || [pr.ax, pr.ay]; x.drawImage(bm, -ax, -ay); x.restore();
       }
       const hi = await load(hero); const hs = Math.min(W / hi.width, H / hi.height); x.drawImage(hi, W + 10 + (W - hi.width * hs) / 2, (H - hi.height * hs) / 2, hi.width * hs, hi.height * hs);
@@ -170,13 +171,13 @@ function sceneRml(parts){
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const u = c / (C - 1), v = r / (R - 1); verts.push({ u, v, x: +((u - ox) * pr.w).toFixed(2), y: +((v - oy) * pr.h).toFixed(2), id: id() }); }
     for (let r = 0; r < R - 1; r++) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1;
       if ((r + c) % 2) tris.push(a, b, e, a, e, d); else tris.push(a, b, d, b, e, d); }
-    const root = wd.root ?? .12, pow = wd.pow ?? 1.6, A = wd.amp ?? 6, k = wd.wave ?? 2.4, ph = wd.phase ?? 0, side = wd.sides || 0;
+    const root = wd.root ?? .12, pow = wd.pow ?? 1.6, A = (wd.amp ?? 6) * (pr.r || 1), k = wd.wave ?? 2.4, ph = wd.phase ?? 0, side = wd.sides || 0;
     for (const p of verts) { let w = Math.pow(Math.max(0, (p.v - root) / (1 - root)), pow); if (side) w *= (1 - side) + side * Math.abs(2 * p.u - 1);
       if (w > .001) windVerts.push({ id: p.id, x: p.x, y: p.y, f: t => { const a = 2 * Math.PI * t, dx = A * w * (.72 * Math.sin(a - k * p.v + ph) + .28 * Math.sin(2 * a - 1.7 * k * p.v + 1.3 + ph)); return [dx, -Math.abs(dx) * .12 * (wd.lift ?? 1)]; } }); }
     return `<Mesh triangleIndexBytes="${varuint(tris)}" name="${n}-mesh" id="${id()}">${verts.map((p, i) => `<${(p.u === 0 || p.u === 1 || p.v === 0 || p.v === 1) ? 'ContourMeshVertex' : 'MeshVertex'} x="${p.x}" y="${p.y}" u="${+p.u.toFixed(4)}" v="${+p.v.toFixed(4)}" name="v${i}" id="${p.id}"/>`).join('')}</Mesh>`; };
   const image = (name, n, x, y, o = {}) => { const pr = parts[n]; const nodeId = I[name] = id();
     const ox = +(pr.ax / pr.w).toFixed(4), oy = +(pr.ay / pr.h).toFixed(4), wd = L.parts[n] && L.parts[n].wind;
-    const img = `<Image originX="${ox}" originY="${oy}"${L.parts[n] && L.parts[n].mode ? ` blendModeValue="${L.parts[n].mode}"` : ''} assetId="${asset(n)}" name="${n}"`;
+    const img = `<Image originX="${ox}" originY="${oy}"${pr.r && pr.r !== 1 ? ` scaleX="${+(1 / pr.r).toFixed(5)}" scaleY="${+(1 / pr.r).toFixed(5)}"` : ''}${L.parts[n] && L.parts[n].mode ? ` blendModeValue="${L.parts[n].mode}"` : ''} assetId="${asset(n)}" name="${n}"`;
     return `<Node x="${x}" y="${y}"${o.r ? ` rotation="${rad(o.r)}"` : ''}${o.sx ? ` scaleX="${o.sx}"` : ''}${o.sy ? ` scaleY="${o.sy}"` : ''}${o.a !== undefined ? ` opacity="${o.a}"` : ''} name="${name}" id="${nodeId}">${wd ? img + '>' + meshFor(n, pr, ox, oy, wd) + '</Image>' : img + '/>'}</Node>`; };
   const P = L.parts, at = n => [P[n].x, P[n].y];
   // eye: blink Solo (open → mood Solo [normal, wide, happy, soft]; half; closed)

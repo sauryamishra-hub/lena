@@ -151,7 +151,6 @@ function phoneSay(text){
 async function say(id){
   const L = SC.lines[id]; if (!L) return;
   $("capDe").textContent = L.de; $("capEn").textContent = L.en;
-  LabWords.count(L.de, "h");
   setState("speaking");
   const mode = $("voiceMode").value;
   const clip = mode === "auto" ? await clipFor(id) : null;

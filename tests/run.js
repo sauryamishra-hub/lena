@@ -89,7 +89,7 @@ const tests = {
     await p.click('.hintbox [data-a="use"]');
     check('T06g', '"Use this" fills the input', (await p.inputValue('#input')) === 'Ich trinke Tee');
     const stats = await p.evaluate(() => JSON.parse(localStorage['lena:stats']));
-    check('T06h', 'Word usage is tracked (ich said, Kaffee heard)', stats.ich && stats.ich.s >= 2 && stats.kaffee && stats.kaffee.l >= 1);
+    check('T06h', 'Only the learner\'s words are tracked (ich said; Kaffee from Lena not counted)', stats.ich && stats.ich.s >= 2 && !(stats.kaffee && stats.kaffee.l));
     const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
     check('T06i', 'New word the learner used (Banane) joins their list', added.includes('Banane'));
     await p.screenshot({ path: SHOTS + 'chat_adv.png' });
@@ -600,7 +600,7 @@ const tests = {
     const word = await p.evaluate(e => { const v = window.LENA_VOCAB.split('\n').map(l => l.split('|')).find(x => x[1] === e); return v ? v[0] : null; }, en);
     let level = null;
     if (word) { await p.fill('#vType', word); await p.click('#vCheck'); await p.waitForTimeout(200);
-      level = await p.evaluate(w => { const st = JSON.parse(localStorage.getItem('lena:stats'))[w.toLowerCase()]; const pts = 8 * (st.vo || 0) - 5 * (st.vm || 0) + 12 * (st.c || 0) + 1.5 * (st.l || 0) - 6 * (st.x || 0) - 3 * (st.k || 0); return Math.round(100 * (1 - Math.exp(-Math.max(0, pts) / 45))); }, word); }
+      level = await p.evaluate(w => { const st = JSON.parse(localStorage.getItem('lena:stats'))[w.toLowerCase()]; const pts = 8 * (st.vo || 0) - 5 * (st.vm || 0) + 12 * (st.c || 0) - 6 * (st.x || 0) - 3 * (st.k || 0); return Math.round(100 * (1 - Math.exp(-Math.max(0, pts) / 45))); }, word); }
     check('T42', 'One right-first-time drill answer warms a cold word up a step (to cool)', word === null || level >= 15, word + ' → ' + level);
     await ctx.close();
   },
