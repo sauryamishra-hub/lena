@@ -27,7 +27,7 @@
 <main>
   <a class="back" id="back" href="../">‹ Back to Lena</a>
   <h1>Lena rig test</h1>
-  <p class="sub">The animated Lena (Rive). She breathes and blinks on her own; the buttons drive her the way a call will.</p>
+  <p class="sub">The animated Lena (Rive). Wind in her hair, breathing, blinking and glances happen on their own; the buttons drive her the way a call will.</p>
   <div id="stage"><canvas id="cv" width="600" height="640"></canvas></div>
   <div id="status">Loading…</div>
 
@@ -68,7 +68,7 @@ addBtns('mouths', MOUTHS, i => { stopTalk(); num('state', 4); mark('states', 4);
 SENTENCES.forEach(s => $('sentence').add(new Option(s, s)));
 
 const r = new rive.Rive({
-  src: 'rig/lena.riv', canvas: $('cv'), autoplay: true, stateMachines: 'Lena', autoBind: true,
+  src: 'rig/lena-chatgpt.riv', canvas: $('cv'), autoplay: true, stateMachines: 'Lena', autoBind: true,
   layout: new rive.Layout({ fit: rive.Fit.Contain }),
   onLoad: () => {
     r.resizeDrawingSurfaceToCanvas(); vmi = r.viewModelInstance;

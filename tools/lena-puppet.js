@@ -164,9 +164,20 @@ function sceneRml(parts){
   const I = {}; // named node ids
   const rad = d => +(d * Math.PI / 180).toFixed(4);
   // an image placed so that its anchor sits at (x, y); wrapped in a Node at (x, y) that moves/rotates it
+  const windVerts = []; // { id, x, y, dx(t) } for the Wind layer
+  const varuint = a => { const b = []; for (let v of a) { do { let c = v & 127; v >>>= 7; if (v) c |= 128; b.push(c); } while (v); } return Buffer.from(b).toString('base64'); };
+  const meshFor = (n, pr, ox, oy, wd) => { const C = wd.cols || 4, R = wd.rows || 8, verts = [], tris = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const u = c / (C - 1), v = r / (R - 1); verts.push({ u, v, x: +((u - ox) * pr.w).toFixed(2), y: +((v - oy) * pr.h).toFixed(2), id: id() }); }
+    for (let r = 0; r < R - 1; r++) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1;
+      if ((r + c) % 2) tris.push(a, b, e, a, e, d); else tris.push(a, b, d, b, e, d); }
+    const root = wd.root ?? .12, pow = wd.pow ?? 1.6, A = wd.amp ?? 6, k = wd.wave ?? 2.4, ph = wd.phase ?? 0, side = wd.sides || 0;
+    for (const p of verts) { let w = Math.pow(Math.max(0, (p.v - root) / (1 - root)), pow); if (side) w *= (1 - side) + side * Math.abs(2 * p.u - 1);
+      if (w > .001) windVerts.push({ id: p.id, x: p.x, y: p.y, f: t => { const a = 2 * Math.PI * t, dx = A * w * (.72 * Math.sin(a - k * p.v + ph) + .28 * Math.sin(2 * a - 1.7 * k * p.v + 1.3 + ph)); return [dx, -Math.abs(dx) * .12 * (wd.lift ?? 1)]; } }); }
+    return `<Mesh triangleIndexBytes="${varuint(tris)}" name="${n}-mesh" id="${id()}">${verts.map((p, i) => `<${(p.u === 0 || p.u === 1 || p.v === 0 || p.v === 1) ? 'ContourMeshVertex' : 'MeshVertex'} x="${p.x}" y="${p.y}" u="${+p.u.toFixed(4)}" v="${+p.v.toFixed(4)}" name="v${i}" id="${p.id}"/>`).join('')}</Mesh>`; };
   const image = (name, n, x, y, o = {}) => { const pr = parts[n]; const nodeId = I[name] = id();
-    const ox = +(pr.ax / pr.w).toFixed(4), oy = +(pr.ay / pr.h).toFixed(4);
-    return `<Node x="${x}" y="${y}"${o.r ? ` rotation="${rad(o.r)}"` : ''}${o.sx ? ` scaleX="${o.sx}"` : ''}${o.sy ? ` scaleY="${o.sy}"` : ''}${o.a !== undefined ? ` opacity="${o.a}"` : ''} name="${name}" id="${nodeId}"><Image originX="${ox}" originY="${oy}"${L.parts[n] && L.parts[n].mode ? ` blendModeValue="${L.parts[n].mode}"` : ''} assetId="${asset(n)}" name="${n}"/></Node>`; };
+    const ox = +(pr.ax / pr.w).toFixed(4), oy = +(pr.ay / pr.h).toFixed(4), wd = L.parts[n] && L.parts[n].wind;
+    const img = `<Image originX="${ox}" originY="${oy}"${L.parts[n] && L.parts[n].mode ? ` blendModeValue="${L.parts[n].mode}"` : ''} assetId="${asset(n)}" name="${n}"`;
+    return `<Node x="${x}" y="${y}"${o.r ? ` rotation="${rad(o.r)}"` : ''}${o.sx ? ` scaleX="${o.sx}"` : ''}${o.sy ? ` scaleY="${o.sy}"` : ''}${o.a !== undefined ? ` opacity="${o.a}"` : ''} name="${name}" id="${nodeId}">${wd ? img + '>' + meshFor(n, pr, ox, oy, wd) + '</Image>' : img + '/>'}</Node>`; };
   const P = L.parts, at = n => [P[n].x, P[n].y];
   // eye: blink Solo (open → mood Solo [normal, wide, happy, soft]; half; closed)
   const eye = side => { const [x, y] = at('eyeOpen' + side), key = 'eye' + side;
@@ -184,18 +195,28 @@ function sceneRml(parts){
       + `<Node name="mouth-expr" id="${xp}"><Solo name="mouth-expr-solo" id="${es}" activeComponentId="@expr-rest">${ex}</Solo></Node></Node>`; };
   // draw order: Rive paints the FIRST child on top, so each group lists its layout order reversed
   const headSet = new Set(L.headGroup), bodySet = new Set(L.bodyGroup);
-  const piece = n => n === 'eyes' ? eye('L') + eye('R') : n === 'brows' ? image('browL', 'browL', ...at('browL'), { r: P.browL.r }) + image('browR', 'browR', ...at('browR'), { r: P.browR.r })
+  const piece = n => n === 'eyes' ? eye('L') + eye('R') : n === 'brows' ? `<Node name="brows-talk" id="${I['brows-talk'] = id()}">` + image('browL', 'browL', ...at('browL'), { r: P.browL.r }) + image('browR', 'browR', ...at('browR'), { r: P.browR.r }) + '</Node>'
     : n === 'mouth' ? mouth() : n === 'braidL' || n === 'braidR' ? image(n, n, ...at(n), { r: P[n].r })
     : image(n, n, ...at(n), { r: P[n].r, a: P[n].a });
   const [hx, hy] = L.headPivot, [bx, by] = L.bodyPivot;
-  const headKids = L.order.filter(n => headSet.has(n)).reverse().map(piece).join('\n');
+  const FACE = new Set(['blushL', 'blushR', 'freckles', 'nose', 'mouth', 'eyes', 'brows']);
+  let headKids = '', inFace = false; for (const n of L.order.filter(n => headSet.has(n)).reverse()) { const f = FACE.has(n);
+    if (f && !inFace) headKids += `<Node name="face" id="${I.face = id()}">`; if (!f && inFace) headKids += '</Node>'; inFace = f; headKids += piece(n) + '\n'; }
+  if (inFace) headKids += '</Node>';
   const bodyKids = L.order.filter(n => bodySet.has(n)).reverse().map(piece).join('\n');
   const headBob = I['head-bob'] = id(), headTilt = I['head-tilt'] = id(), breath = I['breath'] = id();
-  const headG = `<Node x="${hx}" y="${hy}" name="head-bob" id="${headBob}"><Node x="0" y="0" name="head-tilt" id="${headTilt}"><Node x="${-hx}" y="${-hy}" name="head-art" id="${id()}">${headKids}</Node></Node></Node>`;
+  const headG = `<Node x="${hx}" y="${hy}" name="head-bob" id="${headBob}"><Node x="0" y="0" name="head-tilt" id="${headTilt}"><Node name="head-talk" id="${I['head-talk'] = id()}"><Node x="${-hx}" y="${-hy}" name="head-art" id="${id()}">${headKids}</Node></Node></Node></Node>`;
   const bodyG = `<Node x="${bx}" y="${by}" name="breath" id="${breath}"><Node x="${-bx}" y="${-by}" name="body-art" id="${id()}">${bodyKids}</Node></Node>`;
   // whole order: groups placed where their first member sits in L.order; background last (bottom)
   const groups = []; for (const n of L.order) { const g = headSet.has(n) ? 'head' : bodySet.has(n) ? 'body' : n; if (!groups.includes(g)) groups.push(g); }
-  const top = groups.reverse().map(g => g === 'head' ? headG : g === 'body' ? bodyG : g === 'background' ? image('background', 'background', W / 2, H / 2) : piece(g)).join('\n');
+  const rnd = (() => { let z = 7; return () => (z = (z * 16807) % 2147483647) / 2147483647; })();
+  const pollen = [...Array(L.pollen ?? 18)].map((_, k) => ({ k, id: id(), x: rnd() * W, y: H * (.15 + rnd() * .8), r: 1.6 + rnd() * 2.4, per: [300, 400, 600, 1200][k % 4], off: rnd(), vx: (rnd() - .3) * 40, vy: -20 - rnd() * 50 }));
+  const leaves = [...Array(L.leaves ?? 3)].map((_, k) => ({ k, id: id(), start: k * 400 + 60, x0: 40 + rnd() * 200, col: ['FFB8962E', 'FF8FA33A', 'FFC9782C'][k % 3] }));
+  const sceneFx = `<Node name="scene-fx" id="${id()}">`
+    + leaves.map(l => `<Shape x="${l.x0}" y="-30" opacity="0" name="leaf${l.k}" id="${l.id}"><Ellipse width="15" height="6" name="Path"/><Fill name="Fill"><SolidColor colorValue="${l.col}" name="C"/></Fill></Shape>`).join('')
+    + pollen.map(p => `<Shape x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" opacity="0" name="pollen${p.k}" id="${p.id}"><Ellipse width="${(p.r * 2).toFixed(1)}" height="${(p.r * 2).toFixed(1)}" name="Path"/><Fill fillRule="clockwise" name="Fill"><SolidColor colorValue="FFFFF3C4" name="C"/><Feather strength="${(p.r * .9).toFixed(1)}" name="F"/></Fill></Shape>`).join('')
+    + `<Shape x="${W * .18}" y="${H * .08}" opacity="0.35" name="sun-glow" id="${I.sun = id()}"><Ellipse width="${W * .9}" height="${W * .7}" name="Path"/><Fill name="Fill"><RadialGradient startX="0" startY="0" endX="${W * .45}" endY="0" name="G"><GradientStop colorValue="AAFFF1C8" position="0"/><GradientStop colorValue="00FFF1C8" position="1"/></RadialGradient></Fill></Shape></Node>`;
+  const top = groups.reverse().map(g => g === 'head' ? headG : g === 'body' ? bodyG : g === 'background' ? sceneFx + `<Node x="${W / 2}" y="${H / 2}" name="bg-drift" id="${I['bg-drift'] = id()}">` + image('background', 'background', 0, 0) + '</Node>' : piece(g)).join('\n');
   let art = `<Node name="lena" id="${id()}">${top}</Node>`;
   art = art.replace(/@([\w-]+)/g, (_, k) => I[k]);
   // braids swing about their tops: re-centre the pivot (origin at the top of the image)
@@ -242,12 +263,39 @@ ${viewModel()}
     const shake = AN('gesture-headShake', 54, obj(I['head-tilt'], prop('x', kd(0, 0, 'cubic') + kd(-6 * g, 10, 'cubic') + kd(5.5 * g, 22, 'cubic') + kd(-4.5 * g, 34, 'cubic') + kd(2.5 * g, 44, 'cubic') + kd(0, 54))));
     const laugh = AN('gesture-laugh', 60, obj(I['head-tilt'], prop('y', kd(0, 0, 'cubic') + kd(-4 * g, 8, 'cubic') + kd(0, 16, 'cubic') + kd(-4 * g, 24, 'cubic') + kd(0, 32, 'cubic') + kd(-2.5 * g, 42, 'cubic') + kd(0, 60)))
       + solo(I['eyeL-mood'], [0, I['eyeL-happy']]) + solo(I['eyeR-mood'], [0, I['eyeR-happy']]) + solo(I['mouth-expr-solo'], [0, I['expr-grin']]));
+    // wind: every mesh vertex on one 6 s loop
+    const WD = L.windLoop || 360, WS = 12;
+    const wind = AN('wind', WD, windVerts.map(v => { const kx = [], ky = []; for (let i = 0; i <= WS; i++) { const [dx, dy] = v.f(i / WS); kx.push(kd(+(v.x + dx).toFixed(2), Math.round(i * WD / WS), 'cubic')); ky.push(kd(+(v.y + dy).toFixed(2), Math.round(i * WD / WS), 'cubic')); }
+      return obj(v.id, prop('x', kx.join('')), prop('y', ky.join(''))); }).join(''), true);
+    // look: a slow turn right and left; the face moves more than the hair behind it (fake depth)
+    const lk = L.look || 1, LD = 720, lkKeys = (base, amt) => [[0, 0], [120, amt], [260, amt], [360, 0], [470, -amt * .8], [600, -amt * .8], [720, 0]].map(([fr, v]) => kd(+(base + v * lk).toFixed(2), fr, 'cubic')).join('');
+    const look = AN('look', LD, obj(I.face, prop('x', lkKeys(0, 5))) + obj(I.hairBack, prop('x', lkKeys(P.hairBack.x, -2.5))) + obj(I.bangs, prop('x', lkKeys(P.bangs.x, 3))) + obj(I.headband, prop('x', lkKeys(P.headband.x, 2.5)))
+      + obj(I['head-talk'], prop('rotation', [[0, 0], [120, .025], [260, .02], [360, 0], [470, -.02], [600, -.018], [720, 0]].map(([fr, v]) => kd(v * lk, fr, 'cubic')).join(''))), true);
+    // talk: head bobs and brows lift while she speaks
+    const talk = AN('talk', 150, obj(I['head-talk'], prop('y', [[0, 0], [18, -2.5], [36, .8], [60, -1.8], [84, .4], [108, -2.8], [130, .6], [150, 0]].map(([fr, v]) => kd(v, fr, 'cubic')).join('')))
+      + obj(I['brows-talk'], prop('y', [[0, 0], [40, 0], [52, -3.5], [70, 0], [112, 0], [120, -2.5], [134, 0], [150, 0]].map(([fr, v]) => kd(v, fr, 'cubic')).join(''))), true);
+    // scene: background drift, sun glow, pollen, leaves; one 20 s loop
+    const SD = 1200, sceneBody = [obj(I['bg-drift'], prop('scaleX', kd(1.02, 0, 'cubic') + kd(1.06, 600, 'cubic') + kd(1.02, 1200)), prop('scaleY', kd(1.02, 0, 'cubic') + kd(1.06, 600, 'cubic') + kd(1.02, 1200)), prop('x', kd(W / 2, 0, 'cubic') + kd(W / 2 - 8, 600, 'cubic') + kd(W / 2, 1200))),
+      obj(I.sun, prop('opacity', kd(.3, 0, 'cubic') + kd(.5, 300, 'cubic') + kd(.28, 700, 'cubic') + kd(.45, 950, 'cubic') + kd(.3, 1200)))];
+    for (const p of pollen) { const xs = [], ys = [], os = [], st = 25; let prev = null;
+      for (let fr = 0; fr <= SD; fr += st) { const ph = ((fr / p.per + p.off) % 1), x = p.x + p.vx * ph + 8 * Math.sin(ph * 2 * Math.PI * 2), y = p.y + p.vy * ph, o = Math.pow(Math.sin(Math.PI * ph), 1.4) * .85;
+        if (prev !== null && ph < prev) { const fe = fr - 1; xs.push(kd(+x.toFixed(1), fe, 'hold')); ys.push(kd(+y.toFixed(1), fe, 'hold')); os.push(kd(0, fe, 'hold')); }
+        prev = ph; xs.push(kd(+x.toFixed(1), fr, 'linear')); ys.push(kd(+y.toFixed(1), fr, 'linear')); os.push(kd(+o.toFixed(3), fr, 'linear')); }
+      sceneBody.push(obj(p.id, prop('x', xs.join('')), prop('y', ys.join('')), prop('opacity', os.join('')))); }
+    for (const l of leaves) { const xs = [kd(l.x0, 0, 'hold')], ys = [kd(-30, 0, 'hold')], rs = [kd(0, 0, 'hold')], os = [kd(0, 0, 'hold')], dur = 330;
+      for (let i = 0; i <= 11; i++) { const t = i / 11, fr = l.start + Math.round(t * dur); xs.push(kd(+(l.x0 + 260 * t + 35 * Math.sin(t * 9)).toFixed(1), fr, 'linear')); ys.push(kd(+(-30 + (H + 60) * t).toFixed(1), fr, 'linear')); rs.push(kd(+(Math.sin(t * 9) * 1.2 + t * 3).toFixed(3), fr, 'linear')); os.push(kd(i === 0 || i === 11 ? 0 : .95, fr, 'linear')); }
+      sceneBody.push(obj(l.id, prop('x', xs.join('')), prop('y', ys.join('')), prop('rotation', rs.join('')), prop('opacity', os.join('')))); }
+    const scene = AN('scene', SD, sceneBody.join(''), true);
     const layer = (name, entry, any, states) => `<StateMachineLayer name="${name}" id="${S()}"><AnyState x="0" y="-120">${any}</AnyState><ExitState x="0" y="300"/><EntryState x="0" y="0"><StateTransition stateToId="${entry}"/></EntryState>${states}</StateMachineLayer>`;
     const st = (sid, an, x, y, inner = '', extra = '') => `<AnimationState x="${x}" y="${y}" animationId="${an}" id="${sid}"${extra}>${inner}</AnimationState>`;
-    const sIdle = S(), sBlink = S(), sMood = moodA.map(() => S()), sState = stateA.map(() => S()), sNone = S(), sExpr = S(), sVis = visA.map(() => S()), sG = S(), sGs = [S(), S(), S()];
+    const sWind = S(), sLook = S(), sScene = S(), sTalkOff = S(), sTalk = S(), sIdle = S(), sBlink = S(), sMood = moodA.map(() => S()), sState = stateA.map(() => S()), sNone = S(), sExpr = S(), sVis = visA.map(() => S()), sG = S(), sGs = [S(), S(), S()];
     const back = `<StateTransition stateToId="${sG}" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>`;
     return `<StateMachine name="Lena" id="0:60">
 ${layer('Idle', sIdle, '', st(sIdle, idle, 160, 0))}
+${layer('Wind', sWind, '', st(sWind, wind, 160, 0))}
+${layer('Look', sLook, '', st(sLook, look, 160, 0))}
+${layer('Scene', sScene, '', st(sScene, scene, 160, 0))}
+${layer('Talk', sTalkOff, `<StateTransition stateToId="${sTalk}" duration="250">${num('state', 4)}</StateTransition><StateTransition stateToId="${sTalkOff}" duration="300">${num('state', 4, 'notEqual')}</StateTransition>`, st(sTalkOff, none, 160, 0) + st(sTalk, talk, 300, 0))}
 ${layer('Blink', sBlink, '', st(sBlink, blink, 160, 0))}
 ${layer('Mood', sMood[0], MOODS.map((m, k) => `<StateTransition stateToId="${sMood[k]}" duration="180">${num('mood', k)}</StateTransition>`).join(''), moodA.map((an, k) => st(sMood[k], an, 160 + k * 140, 0)).join(''))}
 ${layer('State', sNone, `<StateTransition stateToId="${sNone}" duration="200">${num('state', 2, 'notEqual')}${num('state', 3, 'notEqual')}</StateTransition>` + STATES.map(([, v], k) => `<StateTransition stateToId="${sState[k]}" duration="200">${num('state', v)}</StateTransition>`).join(''), st(sNone, none, 160, 0) + stateA.map((an, k) => st(sState[k], an, 300 + k * 140, 0)).join(''))}

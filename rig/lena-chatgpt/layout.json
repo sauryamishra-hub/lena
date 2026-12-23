@@ -23,7 +23,17 @@
    "src": "cuts/chatgpt/parts-hair-1.png",
    "s": 0.6,
    "x": 300,
-   "y": 215
+   "y": 215,
+   "wind": {
+    "cols": 6,
+    "rows": 7,
+    "root": 0.2,
+    "pow": 1.4,
+    "amp": 6,
+    "wave": 2.2,
+    "phase": 0.5,
+    "sides": 0.7
+   }
   },
   "head": {
    "src": "cuts/chatgpt/parts-face-0.png",
@@ -131,7 +141,17 @@
    "src": "cuts/chatgpt/parts-hair-0.png",
    "s": 0.6,
    "x": 300,
-   "y": 178
+   "y": 178,
+   "wind": {
+    "cols": 6,
+    "rows": 6,
+    "root": 0.3,
+    "pow": 1.6,
+    "amp": 3.2,
+    "wave": 2,
+    "phase": 0.3,
+    "lift": 0.5
+   }
   },
   "headband": {
    "src": "cuts/chatgpt/parts-hair-4.png",
@@ -143,7 +163,18 @@
    "src": "cuts/chatgpt/parts-body-1.png",
    "s": 0.58,
    "x": 300,
-   "y": 485
+   "y": 485,
+   "wind": {
+    "cols": 6,
+    "rows": 4,
+    "root": 0.45,
+    "pow": 2,
+    "amp": 3,
+    "wave": 1.5,
+    "phase": 1.2,
+    "sides": 0.6,
+    "lift": 0
+   }
   },
   "collar": {
    "src": "cuts/chatgpt/parts-body-0.png",
@@ -162,14 +193,32 @@
    "s": 0.55,
    "x": 182,
    "y": 270,
-   "oy": 0.04
+   "oy": 0.04,
+   "wind": {
+    "cols": 3,
+    "rows": 9,
+    "root": 0.06,
+    "pow": 1.5,
+    "amp": 12,
+    "wave": 2.6,
+    "phase": 0
+   }
   },
   "braidR": {
    "src": "cuts/chatgpt/parts-hair-3.png",
    "s": 0.55,
    "x": 418,
    "y": 270,
-   "oy": 0.04
+   "oy": 0.04,
+   "wind": {
+    "cols": 3,
+    "rows": 9,
+    "root": 0.06,
+    "pow": 1.5,
+    "amp": 11,
+    "wave": 2.6,
+    "phase": 0.7
+   }
   },
   "freckles": {
    "src": "cuts/chatgpt/parts-face-12.png",
