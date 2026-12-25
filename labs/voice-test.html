@@ -42,7 +42,7 @@
   #caps:empty, #caps.none { display:none; }
   #typeRow { position:fixed; z-index:11; left:0; right:0; bottom:calc(104px + env(safe-area-inset-bottom)); display:none; gap:8px; padding:8px 12px; background:rgba(15,16,19,.96); }
   #typeRow.open { display:flex; } #typeRow input { flex:1; }
-  .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
+  .cap.gloss { font-size:14px; color:#E9C46A; } .cap.gloss:empty { display:none; } .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
   #controls { position:fixed; z-index:10; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.75) 35%); }
   button { font:inherit; border:0; border-radius:999px; padding:12px 18px; background:#26272D; color:var(--fg); cursor:pointer; }
   button:disabled { opacity:.4; cursor:default; }
@@ -64,7 +64,7 @@
     <div id="top"><a class="ibtn" href="../" onclick="return goBack()" aria-label="Back to Lena">‹</a><div id="status">Not connected</div><span class="sp"></span><div id="timer">0:00</div><button class="ibtn" id="gear" aria-label="Setup, stats and your words">⚙</button></div>
     <canvas id="lenaCv"></canvas>
     <div id="orb"></div><div id="mood"></div>
-    <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div></div>
+    <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div><div class="cap gloss" id="capGloss"></div></div>
   </div>
 <div id="panel">
 <main>
@@ -159,6 +159,39 @@ function lenaBrief(){ try { const b = JSON.parse(localStorage.getItem("lena:brie
 const BRIEF = lenaBrief();
 setTimeout(() => { const el = $("briefNote"); if (!el) return;
   el.textContent = BRIEF ? `Lena uses your word list: ${BRIEF.words} words${BRIEF.duo ? `, ${BRIEF.duo} from Duolingo` : ""} (from the app, ${new Date(BRIEF.at).toLocaleDateString()}). The words you say go back to the app.` : "Open the Lena app once on this phone so Lena knows your words."; });
+// ---------- known words: Lena should speak with these; others get flagged ----------
+const KNOWN = new Set(); ((BRIEF && BRIEF.known) || []).forEach(w => String(w).toLowerCase().split(/\s+/).forEach(t => t && KNOWN.add(t.replace(/^(der|die|das) /, ""))));
+const BASICS = new Set("der die das den dem des ein eine einen einem einer eines ich du er sie es wir ihr mich dich mir dir ihn ihm uns euch mein meine dein deine sein seine ihre unser und oder aber nicht kein keine ja nein ist bin bist sind seid war hat habe hast haben auch so sehr noch schon zu zum zur in im an am auf mit von vom für aus bei nach was wie wo wer wann warum dann da hier gut man mal denn doch oh ah na hm toll super okay".split(" "));
+// Words Lena said that the learner doesn't know yet: [{ w, base, en }], one per base form.
+function unknownWords(text){
+  if (!KNOWN.size) return [];
+  const out = [], seen = new Set();
+  for (const tok of String(text || "").match(/[A-Za-zÄÖÜäöüß]+/g) || []) {
+    const lw = tok.toLowerCase(); if (lw.length < 2 || BASICS.has(lw) || KNOWN.has(lw)) continue;
+    const b = LabWords.baseWord(tok); if (!b) continue;   // names and English words aren't flagged
+    const k = b.w.toLowerCase(); if (KNOWN.has(k) || BASICS.has(k) || seen.has(k)) continue;
+    seen.add(k); out.push({ w: tok, base: (b.art ? b.art + " " : "") + b.w, en: b.en });
+  }
+  return out;
+}
+// A note for Lena that isn't a turn: added to the conversation without asking for a reply.
+function noteToLena(text){ if (!ws || ws.readyState !== 1) return; ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "(Note from the app, not from the learner. Do not answer it or mention it: " + text + ")" }] }], turnComplete: false } })); log("note →", text); }
+// ---------- pace: Lena speeds up when the learner keeps up and slows down when they struggle ----------
+const PACE_TEXT = { 1: "very slowly and clearly, with short pauses between phrases", 2: "a little slower than normal and very clearly", 3: "at a natural everyday pace, clearly", 4: "at a natural, lively pace, like with a friend" };
+const CONFUSED = /\b(was\??$|wie bitte|langsam(er)?|nicht verstanden|verstehe (das )?nicht|noch ?mal|nochmal|sorry|what|slow(er)?|repeat|again|don'?t (understand|know)|didn'?t (get|understand)|pardon|huh)\b/i;
+let pace = 2, fastRun = 0, slowRun = 0, lenaDoneAt = 0, talkAt = 0;
+function setPace(p, why){ p = Math.max(1, Math.min(4, p)); if (p === pace) return; pace = p; fastRun = slowRun = 0; noteToLena(`${why} From now on speak ${PACE_TEXT[pace]}.`); log("pace →", pace); renderStats(); }
+// Called after each of the learner's turns with what they said and how long they spoke.
+function judgePace(text, talkSec, waitSec){
+  const words = (String(text).match(/[A-Za-zÄÖÜäöüß']+/g) || []).length;
+  if (!words) return;
+  if (CONFUSED.test(text)) return setPace(pace - 1, "The learner did not understand.");
+  const wps = talkSec > 0.5 ? words / talkSec : 0;
+  if (wps && words >= 4 && wps >= 2.2) { fastRun++; slowRun = 0; } else if ((wps && words >= 2 && wps < 1.1) || waitSec > 12) { slowRun++; fastRun = 0; } else { fastRun = 0; slowRun = Math.max(0, slowRun - 1); }
+  if (fastRun >= 2) setPace(pace + 1, "The learner answers quickly and fluently.");
+  else if (slowRun >= 2) setPace(pace - 1, "The learner is answering slowly and seems to need more time.");
+}
+const TOPIC = new URLSearchParams(location.search).get("topic") || "";
 // Your words from a call wait here; the app counts them (and saves taught words) next time it opens.
 function queueCallWords(item){ try { const q = JSON.parse(localStorage.getItem("lena:callWords") || "[]"); q.push(Object.assign({ at: Date.now() }, item)); localStorage.setItem("lena:callWords", JSON.stringify(q.slice(-300))); } catch {} }
 function lenaKey(){ try { const v = localStorage.getItem("lena:key"); return v ? JSON.parse(v) : ""; } catch { return ""; } }
@@ -188,7 +221,7 @@ function renderStats(){
   const cost = S.inSec / 60 * PRICE.inPerMin + S.outSec / 60 * PRICE.outPerMin;
   $("stats").textContent =
     `Model ${$("model").value} · voice ${$("voice").value} · ${$("turns").value === "tap" ? "tap to send" : "hands-free"}\n` +
-    `Calls ${S.calls} · turns ${S.turns.length}\n` +
+    `Calls ${S.calls} · turns ${S.turns.length} · pace ${pace} of 4\n` +
     `Reply starts after you finish: median ${lat.length ? (median(lat) / 1000).toFixed(2) + " s" : "–"}, worst ${lat.length ? (Math.max(...lat) / 1000).toFixed(2) + " s" : "–"}\n` +
     `Audio: you ${S.inSec.toFixed(0)} s, Lena ${S.outSec.toFixed(0)} s → about $${cost.toFixed(3)} on the paid tier\n` +
     ($("moodTool").checked ? `Mood tool: ${S.tool.got} reports in ${S.tool.asked} Lena turns\n` : "") +
@@ -211,7 +244,7 @@ function playPcm(b64, rate){
   for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(outAnalyser);
   const at = Math.max(ac.currentTime + 0.03, playHead); src.start(at); playHead = at + buf.duration;
-  S.outSec += buf.duration; playing.push(src); src.onended = () => { playing = playing.filter(x => x !== src); if (!playing.length && state === "speaking") setState("waiting"); };
+  S.outSec += buf.duration; playing.push(src); src.onended = () => { playing = playing.filter(x => x !== src); if (!playing.length) lenaDoneAt = performance.now(); if (!playing.length && state === "speaking") setState("waiting"); };
 }
 function stopPlayback(){ for (const s of playing) try { s.stop(); } catch {} playing = []; playHead = 0; }
 
@@ -298,6 +331,7 @@ function setState(s){
   if ($("turns").value === "tap") { $("mic").classList.toggle("on", s === "listening"); $("mic").textContent = s === "listening" ? "Send" : "Talk"; }
 }
 let youLine = "", lenaLine = "";
+function showGloss(list){ $("capGloss").textContent = list.length ? "New: " + list.map(x => x.base + " = " + x.en).join(" · ") : ""; }
 function showCaps(){ setTimeout(showCapsBox); $("capYou").innerHTML = youLine ? '<span class="who">You</span>' + esc(youLine) : ""; $("capLena").innerHTML = lenaLine ? '<span class="who">Lena</span>' + esc(lenaLine) : ""; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 (function anim(){ const lv = state === "listening" ? level(micAnalyser) : state === "speaking" ? level(outAnalyser) : 0;
@@ -313,7 +347,10 @@ function setupMsg(){
   const setup = {
     model: "models/" + $("model").value,
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } }, languageCode: "de-DE" } },
-    systemInstruction: { parts: [{ text: $("sys").value + (BRIEF ? "\n\n" + BRIEF.rules + "\n\n" + BRIEF.text : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said" + (BRIEF ? ", any real mistake in their last message (fix), the listed words they used wrongly (wrong), and the German words you are about to give them for English words they used (taught)" : "") + ". Never mention the tool." : "") }] },
+    systemInstruction: { parts: [{ text: (BRIEF ? "MOST IMPORTANT RULE: speak almost only with words from WORDS THE LEARNER KNOWS (listed below) plus the most basic words (ich, du, und, ist, ein…). A short simple sentence with known words is always better than a natural one with unknown words. If you really need another word, use at most one per turn and say its English right after it (e.g. \"eine Brücke, a bridge\").\n\n" : "") + $("sys").value
+      + `\nPACE: speak ${PACE_TEXT[pace]}. During the call the app may send a note asking you to change pace or vocabulary; follow it silently.`
+      + (TOPIC ? `\nTOPIC: after greeting, bring up this topic naturally: ${TOPIC}.` : "")
+      + (BRIEF ? "\n\n" + BRIEF.rules + "\n\n" + BRIEF.text + "\n\nREMEMBER: known words only; any other word gets its English right after it." : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said" + (BRIEF ? ", any real mistake in their last message (fix), the listed words they used wrongly (wrong), and the German words you are about to give them for English words they used (taught)" : "") + ". Never mention the tool." : "") }] },
     inputAudioTranscription: {}, outputAudioTranscription: {},
     contextWindowCompression: { slidingWindow: {} },
     sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
@@ -329,6 +366,7 @@ function setupMsg(){
   return { setup };
 }
 async function startCall(){
+  pace = { preA1: 1, A1: 1, A2: 2, B1: 3 }[$("level").value] || 2; fastRun = slowRun = 0;
   saveCfg();
   const key = saved.key || lenaKey();
   if (!key) { openPanel(true); $("setupBox").open = true; $("key").focus(); return alert("Add a Gemini API key first."); }
@@ -369,7 +407,7 @@ function onServerContent(c){
   }
   if (c.inputTranscription && c.inputTranscription.text) { youLine = (turn && turn.youText || "") + c.inputTranscription.text; if (turn) turn.youText = youLine; showCaps(); }
   if (c.outputTranscription && c.outputTranscription.text) {
-    if (newTurnText) { lenaLine = ""; newTurnText = false; }
+    if (newTurnText) { lenaLine = ""; newTurnText = false; showGloss([]); }
     lenaLine += c.outputTranscription.text; showCaps();
   }
   for (const p of (c.modelTurn && c.modelTurn.parts) || []) {
@@ -383,6 +421,9 @@ function onServerContent(c){
   if (c.turnComplete) {
     log("turn complete");
     if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) { LabWords.count(turn.youText, "n"); queueCallWords({ text: turn.youText, wrong: turn.wrong || [], taught: turn.taught || [], fixes: turn.fix ? [{ you: turn.fix.you || turn.youText, better: turn.fix.better, why: turn.fix.why }] : [] }); callTurns++; } }
+    if (turn && turn.youText) judgePace(turn.youText, turn.talkSec || 0, turn.waitSec || 0);
+    const unk = unknownWords(lenaLine); showGloss(unk);
+    if (unk.length >= 2) noteToLena(`In your last reply these words are not on the learner's list: ${unk.map(x => x.base).join(", ")}. Use known words; give the English right after any new word.`);
     turn = null; newTurnText = true; lenaTurnHasMood = false;
     if (!playing.length && state !== "listening") setState("waiting");
   }
@@ -410,14 +451,14 @@ function talk(){
   if (state !== "listening") {
     stopPlayback(); // barge-in: you start talking, Lena stops
     youLine = ""; showCaps();
-    turn = { youText: "" };
+    turn = { youText: "" }; talkAt = performance.now(); turn.waitSec = lenaDoneAt ? (talkAt - lenaDoneAt) / 1000 : 0;
     if (tap) ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
     sending = true; setState("listening");
   } else {
     sending = false;
     if (tap) ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
     else ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
-    turn.sentAt = performance.now(); setState("thinking");
+    turn.sentAt = performance.now(); turn.talkSec = (turn.sentAt - talkAt) / 1000; setState("thinking");
   }
 }
 function goBack(){ if (history.length > 1 && /\/lena\//.test(document.referrer)) { history.back(); return false; } return true; }

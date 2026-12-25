@@ -73,7 +73,7 @@ const tests = {
   },
   async T06_chat_advanced(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn'); await p.waitForTimeout(500);
     check('T06a', 'Advanced free chat opens with Lena\'s greeting', (await p.locator('.msg.t').count()) === 1);
     await p.fill('#input', 'Ich trinke Tee'); await p.click('#sendBtn'); await p.waitForTimeout(500);
     check('T06b', 'Correct sentence gets "✓ Gut"', (await p.locator('.okmark').count()) === 1);
@@ -97,7 +97,7 @@ const tests = {
     check('T06j', 'Finish goes straight to the main page with a short saved note', await vis(p, 'home') && /2 messages · 1 correction/.test(await p.textContent('#toast')), await p.textContent('#toast'));
     const added2 = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
     check('T06k', "Lena's new words (der Apfel) are added to your list on Finish", added2.includes('Apfel'));
-    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn'); await p.waitForTimeout(500);
     check('T06l', 'After Finish, the talk button starts a fresh chat', (await p.locator('.msg').count()) === 1);
     check('T06m', 'No horizontal overflow', (await overflow(p)) <= 0);
     check('T06n', 'No JS errors', !log.errs.length, log.errs.join(' | '));
@@ -105,7 +105,7 @@ const tests = {
   },
   async T07_chat_errors(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn'); await p.waitForTimeout(500);
     p.mode = 'fail';
     await p.fill('#input', 'Hallo Lena'); await p.click('#sendBtn'); await p.waitForTimeout(800);
     check('T07a', 'Server busy → friendly error shown', (await p.textContent('#msgs')).includes('busy'));
@@ -119,16 +119,16 @@ const tests = {
   },
   async T08_quick_switch_race(b){
     const { p, ctx } = await setup(b, { state: USER, ai: 'slow' });
-    await p.click('#goBtn'); await p.waitForTimeout(200);
+    await p.click('#chatBtn1'); await p.waitForTimeout(200);
     await p.click('#backBtn'); await p.waitForTimeout(100);
-    await p.click('#goBtn'); await p.waitForTimeout(300);
+    await p.click('#chatBtn1'); await p.waitForTimeout(300);
     const ph = await p.textContent('#phase');
     check('T08', 'Leaving a chat and starting another keeps "Lena denkt nach…" (not "Your turn")', ph.includes('denkt'), 'phase: ' + ph.trim());
     await ctx.close();
   },
   async T09_simple_chat_failed_opening(b){
     const { p, ctx } = await setup(b, { state: USER, ai: 'fail' });
-    await p.click('#goBtn'); await p.waitForTimeout(800);
+    await p.click('#chatBtn1'); await p.waitForTimeout(800);
     p.mode = 'ok'; const n = await p.evaluate(() => 0);
     await p.click('#orbBtn'); await p.waitForTimeout(600);
     check('T09', 'After a failed opening, tapping the button retries Lena', (await p.locator('.msg.t .de-text').count()) === 1, 'msgs: ' + (await p.textContent('#msgs')).slice(0, 80));
@@ -223,7 +223,7 @@ const tests = {
   },
   async T16_settings(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#setBtn');
+    await p.click('#barSet');
     await p.click('[data-theme="dark"]');
     check('T16a', 'Dark theme applies (page + status bar colour)', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark' && (await p.getAttribute('meta[name="theme-color"]', 'content')) === '#0F1013');
     await p.waitForTimeout(400); await p.screenshot({ path: SHOTS + 'settings_dark.png' });
@@ -243,19 +243,19 @@ const tests = {
   async T17_no_key(b){
     const { p, ctx } = await setup(b, { state: { onboarded: true, coachSeen: 3 } });
     check('T17a', 'Without a key, home shows "Set up Lena\'s key first"', await p.isVisible('#setupBtn'));
-    await p.click('#goBtn');
+    await p.click('#chatBtn1');
     check('T17b', 'Tapping talk without a key opens Settings', await vis(p, 'settings'));
     await ctx.close();
   },
   async T19_empty_finish(b){
     const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#endBtn'); await p.waitForTimeout(200);
+    await p.click('#chatBtn'); await p.waitForTimeout(400); await p.click('#endBtn'); await p.waitForTimeout(200);
     check('T19', 'Finishing without saying anything doesn\'t count as a chat', (await p.evaluate(() => JSON.parse(localStorage['lena:sessions']))) === 2);
     await ctx.close();
   },
   async T20_simple_retry_after_reply_fail(b){
     const { p, ctx } = await setup(b, { state: USER });
-    await p.click('#goBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn1'); await p.waitForTimeout(500);
     await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; });
     p.mode = 'fail'; await p.evaluate(() => document.getElementById('sendBtn').click()); await p.waitForTimeout(800);
     p.mode = 'ok'; await p.click('#orbBtn'); await p.waitForTimeout(600);
@@ -265,7 +265,7 @@ const tests = {
   async T21_fallback_on_hang(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, model: 'gemini-3.8-flash' } });
     p.hang = 'gemini-flash-lite-latest';
-    await p.click('#talkBtn'); await p.waitForTimeout(17000);
+    await p.click('#chatBtn'); await p.waitForTimeout(17000);
     const urls = (log.urls || []).map(u => u.match(/models\/([^:]+)/)[1]);
     check('T21a', 'A hanging model is abandoned after 15 s and the next one answers', (await p.locator('.msg.t .de-text').count()) === 1, urls.join(' > '));
     check('T21b', 'Always starts with the fast model, even if a slow one answered last time', urls[0] === 'gemini-flash-lite-latest' && urls[1] === 'gemini-3.1-flash-lite');
@@ -273,7 +273,7 @@ const tests = {
   },
   async T22_brackets_and_local_meanings(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn'); await p.waitForTimeout(500);
     check('T22a', 'English help in [brackets] is shown quietly and not tappable', (await p.locator('.msg.t .hint-en').count()) === 1 && (await p.locator('.msg.t .hint-en .wd').count()) === 0);
     const said = await p.evaluate(() => window.__said.join(' | '));
     check('T22b', 'Lena does not read the English [brackets] aloud', said.includes('Kaffee') && !said.includes('coffee'), said);
@@ -284,21 +284,21 @@ const tests = {
   },
   async T23_resume(b){
     const { p, ctx, log } = await setup(b, { state: USER });
-    await p.click('#goBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn1'); await p.waitForTimeout(500);
     await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(500);
     await p.click('#backBtn'); await p.waitForTimeout(200);
-    check('T23a', 'Home shows "Tap to carry on your chat"', (await p.textContent('#tapCap')).includes('carry on'));
+    check('T23a', 'Home offers to carry on the open text chat', (await p.textContent('#chatBtn1')).includes('Carry on'));
     const calls = log.calls.length;
-    await p.click('#goBtn'); await p.waitForTimeout(400);
+    await p.click('#chatBtn1'); await p.waitForTimeout(400);
     check('T23b', 'Tapping the button again continues the same chat (no new AI call)', (await p.locator('.msg').count()) === 3 && log.calls.length === calls);
-    await p.reload(); await p.waitForTimeout(600); await p.click('#goBtn'); await p.waitForTimeout(400);
+    await p.reload(); await p.waitForTimeout(600); await p.click('#chatBtn1'); await p.waitForTimeout(400);
     check('T23c', 'Chat is still there after closing and reopening the app', (await p.locator('.msg').count()) === 3 && (await p.textContent('#phase')).includes('Your turn'));
     await p.evaluate(() => { document.getElementById('input').value = 'Ja, gern'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(500);
     const hist = log.calls.at(-1).contents.length;
     check('T23d', 'Lena remembers the earlier conversation after resuming', hist >= 5, 'history ' + hist);
     await p.click('#endBtn'); await p.waitForTimeout(300);
-    check('T23e', 'Finish → main page; button then starts afresh', await vis(p, 'simple') && (await p.textContent('#tapCap')).includes('start talking'));
-    await p.click('#goBtn'); await p.waitForTimeout(500);
+    check('T23e', 'Finish → main page; button then starts afresh', await vis(p, 'simple') && (await p.textContent('#chatBtn1')).includes('Text chat instead'));
+    await p.click('#chatBtn1'); await p.waitForTimeout(500);
     check('T23f', 'New chat has only Lena\'s opening', (await p.locator('.msg').count()) === 1);
     await ctx.close();
   },
@@ -310,13 +310,13 @@ const tests = {
     r = await setup(b, { state: { ...USER, theme: 'system', autoSend: true } });
     const st2 = await r.p.evaluate(() => [document.documentElement.dataset.theme, JSON.parse(localStorage['lena:autoSend'])]);
     check('T24b', 'Existing users switched once to light + no auto-send', st2[0] === 'light' && st2[1] === false, st2.join(','));
-    await r.p.click('#toAdv'); await r.p.click('#setBtn'); await r.p.click('[data-theme="dark"]'); await r.p.reload(); await r.p.waitForTimeout(500);
+    await r.p.click('#toAdv'); await r.p.click('#barSet'); await r.p.click('[data-theme="dark"]'); await r.p.reload(); await r.p.waitForTimeout(500);
     check('T24c', 'A theme you choose afterwards is kept', (await r.p.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
     await r.ctx.close();
   },
   async T25_tap_speaks(b){
     const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn'); await p.waitForTimeout(500);
     await p.locator('.msg.t .wd', { hasText: 'Kaffee' }).click(); await p.waitForTimeout(200);
     const said = await p.evaluate(() => window.__said.at(-1));
     check('T25a', 'Tapping a word says it aloud and shows the meaning', said === 'Kaffee' && (await p.textContent('#pop')).includes('coffee'), said);
@@ -326,7 +326,7 @@ const tests = {
   },
   async T26_voice_ai(b){
     const { p, ctx, log } = await setup(b, { state: USER });
-    await p.click('#goBtn'); await p.waitForTimeout(500);
+    await p.click('#chatBtn1'); await p.waitForTimeout(500);
     await p.click('#orbBtn'); await p.waitForTimeout(3500);
     check('T26a', 'Mic keeps listening through a long pause until you tap', (await p.textContent('#phase')).includes('höre') && (await p.textContent('#phase')).includes('0:0'));
     await p.click('#orbBtn'); await p.waitForTimeout(800);
@@ -344,7 +344,7 @@ const tests = {
   },
   async T27_learned_words(b){
     const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.click('#chatBtn'); await p.waitForTimeout(400);
     await p.fill('#input', 'Ich habe heute Banane und Zug gelernt'); await p.click('#sendBtn'); await p.waitForTimeout(500);
     const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
     check('T27a', 'Telling Lena "I learned X, Y" adds them (without der/die/das)', added.includes('Banane') && added.includes('Zug') && (await p.textContent('#toast')).includes('Added 2'));
@@ -363,7 +363,7 @@ const tests = {
   },
   async T28_prompt_rules(b){
     const { p, ctx, log } = await setup(b, { state: USER });
-    await p.click('#goBtn'); await p.waitForTimeout(400);
+    await p.click('#chatBtn1'); await p.waitForTimeout(400);
     const sys = log.calls.at(-1).systemInstruction.parts[0].text;
     check('T28', 'Lena is told to answer "how do I say…", mark English words and accept learned words', ['HOW DO I SAY', 'english_words', 'learned_words', 'learner_heard'].every(k => sys.includes(k)));
     await ctx.close();
@@ -376,14 +376,14 @@ const tests = {
     check('T29a', 'After reinstalling, progress comes back from the account', st[0] === 7 && st[1].includes('Zug'), JSON.stringify(st));
     // 2. A chat is saved to the account, including the open conversation
     await r.p.evaluate(() => localStorage.setItem('lena:coachSeen', '3'));
-    await r.p.click('#goBtn'); await r.p.waitForTimeout(500);
+    await r.p.click('#chatBtn1'); await r.p.waitForTimeout(500);
     await r.p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await r.p.waitForTimeout(1800);
     const srv = await r.p.evaluate(() => JSON.parse(localStorage.getItem('__server_u1')));
     check('T29b', 'Open chat and word stats are saved to the account', srv.chat && srv.chat.log.length === 3 && srv.stats && srv.stats.tee);
     // 3. Reinstall again (wipe phone storage, keep account) → open chat continues
     await r.p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('lena:')).forEach(k => localStorage.removeItem(k))); await r.p.reload(); await r.p.waitForTimeout(900);
     await r.p.evaluate(() => localStorage.setItem('lena:coachSeen', '3'));
-    await r.p.click('#goBtn'); await r.p.waitForTimeout(400);
+    await r.p.click('#chatBtn1'); await r.p.waitForTimeout(400);
     check('T29c', 'Even an unfinished chat survives a reinstall', (await r.p.locator('.msg').count()) === 3);
     // 4. Someone else signs in on this phone → they don't get this person's progress
     await r.p.evaluate(() => { localStorage.setItem('__uid', 'u2'); }); await r.p.reload(); await r.p.waitForTimeout(900);
@@ -399,7 +399,7 @@ const tests = {
     const { p, ctx, log } = await setup(b, { state: { ...USER, interests: { t: 5000 } } });
     let travel = 0, newTravel = 0, newTotal = 0;
     for (let i = 0; i < 6; i++) {
-      await p.click('#goBtn'); await p.waitForTimeout(350);
+      await p.click('#chatBtn1'); await p.waitForTimeout(350);
       const sys = log.calls.at(-1).systemInstruction.parts[0].text;
       const isTravel = travelTopics.some(t => sys.includes(t)); if (isTravel) travel++;
       if (isTravel) { const line = sys.split('\n').find(l => l.startsWith('GOOD NEXT NEW WORDS')); const ws = line.split(': ').slice(1).join(': ').split('; ').map(x => x.split(' = ')[0].replace(/^(der|die|das) /, '')); ws.forEach(w => { newTotal++; if (tagOf[w] === 't') newTravel++; }); }
@@ -407,7 +407,7 @@ const tests = {
     }
     check('T30a', 'A learner who talks a lot about travel gets travel topics more often', travel >= 2, travel + '/6 travel');
     check('T30b', "In a travel chat, Lena's suggested new words are mostly travel words", newTotal > 0 && newTravel / newTotal >= 0.5, newTravel + '/' + newTotal);
-    await p.click('#goBtn'); await p.waitForTimeout(350);
+    await p.click('#chatBtn1'); await p.waitForTimeout(350);
     await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(400);
     const ints = await p.evaluate(() => JSON.parse(localStorage['lena:interests']));
     check('T30c', 'Words you use count toward your interests (Tee → food)', (ints.f || 0) >= 1, JSON.stringify(ints).slice(0, 60));
@@ -415,9 +415,9 @@ const tests = {
   },
   async T31_usage_counter(b){
     const { p, ctx } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.click('#chatBtn'); await p.waitForTimeout(400);
     await p.fill('#input', 'Hallo'); await p.click('#sendBtn'); await p.waitForTimeout(400);
-    await p.click('#backBtn'); await p.click('#setBtn');
+    await p.click('#backBtn'); await p.click('#barSet');
     const t = await p.textContent('#usageOut');
     check('T31', 'Settings shows how many AI requests were made today', /^2 today — 3\.5 Flash-Lite 2/.test(t), t.slice(0, 60));
     await ctx.close();
@@ -431,7 +431,7 @@ const tests = {
     check('T32a', 'Irregular forms are found offline (gingen → gehen, gegessen → essen)', /gehen/.test(g1) && /go/.test(g1) && /essen/.test(g2) && /eat/.test(g2), g1 + ' | ' + g2);
     check('T32b', 'Dictionary words and contractions have meanings (Regierung, ins)', /government/i.test(g3) && /into the/.test(g4), g3 + ' | ' + g4);
     check('T32c', 'None of these taps needed an AI call', log.calls.length === calls);
-    const sys = (await (async () => { await p.click('#backBtn'); await p.click('#goBtn'); await p.waitForTimeout(400); return log.calls.at(-1).systemInstruction.parts[0].text; })());
+    const sys = (await (async () => { await p.click('#backBtn'); await p.click('#chatBtn1'); await p.waitForTimeout(400); return log.calls.at(-1).systemInstruction.parts[0].text; })());
     check('T32d', 'Lena is asked for only a few unusual-word meanings now', sys.includes('List ONLY words in reply_de that are unusual') && !sys.includes('for EVERY word'));
     await ctx.close();
   },
@@ -476,7 +476,7 @@ const tests = {
   },
   async T35_stable_prompt(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.click('#chatBtn'); await p.waitForTimeout(400);
     for (const t of ['Ich trinke Tee', 'Ja', 'Gut']) { await p.fill('#input', t); await p.click('#sendBtn'); await p.waitForTimeout(400); }
     const sys = log.calls.slice(-4).map(c => c.systemInstruction.parts[0].text);
     check('T35a', 'Lena\'s instructions stay identical from turn to turn (cacheable)', sys.every(x => x === sys[0]));
@@ -494,7 +494,7 @@ const tests = {
     }));
     const m = got[0] || {};
     check('T36a', 'Widget channel: Lena sends hot/warm/cool/cold word counts and 20 words for the day', got.length === 1 && m.words && m.words.length === 20 && m.level && m.words.every(w => w.de && w.en) && typeof m.warm === 'number' && m.heat && ['hot','warm','cool','cold'].every(k => typeof m.heat[k] === 'number'), JSON.stringify(m).slice(0, 160));
-    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.click('#chatBtn'); await p.waitForTimeout(400);
     await p.fill('#input', 'Hallo'); await p.click('#sendBtn'); await p.waitForTimeout(2200);
     const all = await p.evaluate(() => new Promise(r => setTimeout(() => r(null), 10)));
     const got2 = await p.evaluate(() => JSON.parse(localStorage.getItem('lena:widgetWords')));
@@ -508,7 +508,7 @@ const tests = {
       ch.port1.onmessage = e => msgs.push(JSON.parse(e.data));
       window.postMessage('lena-widget', '*', [ch.port2]);
       await new Promise(r => setTimeout(r, 300));
-      document.getElementById('talkBtn').click();
+      document.getElementById('chatBtn').click();
       await new Promise(r => setTimeout(r, 400));
       document.getElementById('input').value = 'Hallo'; document.getElementById('sendBtn').click();
       await new Promise(r => setTimeout(r, 2500));
@@ -524,7 +524,7 @@ const tests = {
     p.on('request', r => { if (!r.url().startsWith('http')) seen.push(r.url()); });
     p.on('requestfailed', r => { if (!r.url().startsWith('http')) seen.push(r.url()); });
     p.on('framenavigated', f => { if (!f.url().startsWith('http')) seen.push(f.url()); });
-    await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.click('#chatBtn'); await p.waitForTimeout(400);
     await p.fill('#input', 'Hallo'); await p.click('#sendBtn'); await p.waitForTimeout(800);
     await p.click('#endBtn'); await p.waitForTimeout(800);
     const url = seen.find(u => u.startsWith('intent://sync?d=')) || '';
@@ -555,7 +555,7 @@ const tests = {
   async T40_version_shown(b){
     let r = await setup(b, { state: { ...USER }, query: '?app=android&av=4' });
     const home = await r.p.textContent('#ver1');
-    await r.p.click('#toAdv'); await r.p.waitForTimeout(300); await r.p.click('#setBtn'); await r.p.waitForTimeout(300);
+    await r.p.click('#toAdv'); await r.p.waitForTimeout(300); await r.p.click('#barSet'); await r.p.waitForTimeout(300);
     const web = await r.p.textContent('#verWeb'), app = await r.p.textContent('#verApp'), btn = await r.p.isVisible('#appUpdBtn');
     check('T40a', 'Version shown on the home screen and at the top of Settings, with the Android app version', /^v2\.\d+\.\d+ · app 1\.3$/.test(home) && /^Lena 2\./.test(web) && app === 'Android app 1.3' && btn, home + ' | ' + web + ' | ' + app);
     await r.p.evaluate(() => localStorage.setItem('__appver', JSON.stringify({ versionCode: 4, versionName: '1.3', url: 'x.apk' })));
@@ -627,7 +627,7 @@ const tests = {
     const sum = await p.textContent('#vDone');
     check('T43c', 'Each new word is asked again later in the round', seen === 3 && asked);
     check('T43d', 'New words join My words, and the summary scores only the 10 questions and shows the goal', after - before === 3 && /of 10 richtig/.test(sum) && /3 new words added/.test(sum) && /Ziel A1/.test(sum), (after - before) + ' | ' + sum.slice(0, 120));
-    await p.click('#vHome'); await p.click('#setBtn'); await p.selectOption('#newPerRound', '0');
+    await p.click('#vHome'); await p.click('#barSet'); await p.selectOption('#newPerRound', '0');
     await p.click('#backBtn'); await p.click('#vocabBtn'); await p.waitForTimeout(800);
     check('T43e', 'Setting new words to "None" gives a plain 10-word review', (await p.textContent('#vProg')) === '1 / 10' && !/Neues Wort/.test(await p.textContent('#vLabel')));
     check('T43f', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
@@ -636,7 +636,7 @@ const tests = {
   async T44_invites(b){
     const { p, ctx, log } = await setup(b, { fb: true, state: { ...USER, adv: true }, uid: 'adm1', email: 'admin@example.com' });
     await p.waitForTimeout(900);
-    await p.click('#setBtn'); await p.waitForTimeout(400);
+    await p.click('#barSet'); await p.waitForTimeout(400);
     const boxShown = await p.isVisible('#inviteBox');
     await p.fill('#inviteInput', 'Friend.One@gmail.com'); await p.click('#inviteBtn'); await p.waitForTimeout(500);
     const row = await p.textContent('#inviteList'), toastT = await p.textContent('#toast');
@@ -698,7 +698,7 @@ const tests = {
     // Practised the day before yesterday and yesterday; today's chat makes 3 again → restored.
     r = await setup(b, { realAch: true, state: { ...USER, achInit: true, ach: { hallo: { at: 1 }, s3: { at: 5, broken: 6 } }, days: [dk(-2), dk(-1)] } });
     await r.p.waitForTimeout(900);
-    await r.p.click('#goBtn'); await r.p.waitForTimeout(1500);
+    await r.p.click('#chatBtn1'); await r.p.waitForTimeout(1500);
     const txt = await r.p.locator('#achPop').isVisible() ? await r.p.textContent('#achPop') : '';
     check('T47c', 'Reaching the streak again restores the same card with a "Wieder da!" pop-up during the chat', /Wieder da/.test(txt) && /Dranbleiben/.test(txt) && await vis(r.p, 'chat'), txt.replace(/\s+/g, ' ').slice(0, 100));
     await r.p.click('#achGo'); await r.p.waitForTimeout(300);
@@ -811,7 +811,7 @@ const tests = {
   async T54_voice_recovers(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER } });
     await p.evaluate(() => { window.__ttsStuck = 1; });   // the phone's speech drops the first line silently
-    await p.click('#goBtn'); await p.waitForTimeout(3500);
+    await p.click('#chatBtn1'); await p.waitForTimeout(3500);
     const said = await p.evaluate(() => window.__said.filter(t => t.trim()));
     const ph = await p.textContent('#phase');
     check('T54a', 'If the phone drops Lena\'s line, it is retried and spoken, and the chat carries on', said.length >= 2 && said[0] === said[1] && !/spricht/.test(ph), JSON.stringify(said).slice(0, 120) + ' | ' + ph);
@@ -834,7 +834,7 @@ const tests = {
   async T56_voice_fallback_ai(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER } });
     await p.evaluate(() => { window.__ttsStuck = 999; });   // the phone's speech never speaks
-    await p.click('#goBtn'); await p.waitForTimeout(7000);
+    await p.click('#chatBtn1'); await p.waitForTimeout(7000);
     const st1 = await p.evaluate(() => ({ phase: document.querySelector('#phase').textContent }));
     check('T56a', 'Phone speech failing: Lena tries the chosen voice, then no set voice, then speaks with her AI voice — and the chat carries on', (log.tts || 0) >= 1 && !/spricht/.test(st1.phase), `tts ${log.tts} | ${st1.phase}`);
     const t1 = log.tts;
@@ -846,7 +846,7 @@ const tests = {
   },
   async T57_voice_check(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
-    await p.click('#setBtn'); await p.waitForTimeout(300);
+    await p.click('#barSet'); await p.waitForTimeout(300);
     await p.click('#voiceCheck'); await p.waitForTimeout(9000);
     const out = await p.textContent('#voiceCheckOut');
     check('T57a', 'Voice check lists the voices and runs tests A–D with their results', /Voices: \d+ in total, \d+ German/.test(out) && /Test A/.test(out) && /Test B/.test(out) && /Test C/.test(out) && /Test D \(Lena's AI voice.*played/.test(out), out.replace(/\n/g, ' | ').slice(0, 300));
@@ -889,7 +889,7 @@ const tests = {
   async T60_labs(b){
     // Admin: Settings has Labs (beta) with the scene and the voice call test, opening inside Lena
     let r = await setup(b, { fb: true, state: { ...USER, adv: true }, uid: 'adm1', email: 'admin@example.com' });
-    await r.p.waitForTimeout(900); await r.p.click('#setBtn'); await r.p.waitForTimeout(400);
+    await r.p.waitForTimeout(900); await r.p.click('#barSet'); await r.p.waitForTimeout(400);
     const shown = await r.p.isVisible('#labsBox'), hrefs = [await r.p.getAttribute('#labScene', 'href'), await r.p.getAttribute('#labVoice', 'href'), await r.p.getAttribute('#labRig', 'href'), await r.p.getAttribute('#labCompare', 'href')];
     const targets = await r.p.evaluate(() => [...document.querySelectorAll('#labsBox a')].map(a => a.target || ''));
     await r.p.locator('#labsBox').scrollIntoViewIfNeeded(); await r.p.screenshot({ path: SHOTS + 'labs.png' });
@@ -900,7 +900,7 @@ const tests = {
     await r.ctx.close();
     // Anyone else: no Labs
     r = await setup(b, { fb: true, state: { ...USER, adv: true }, uid: 'u7', email: 'friend@example.com' });
-    await r.p.waitForTimeout(900); await r.p.click('#setBtn'); await r.p.waitForTimeout(400);
+    await r.p.waitForTimeout(900); await r.p.click('#barSet'); await r.p.waitForTimeout(400);
     check('T60e', 'Friends (not admin) do not see Labs', !(await r.p.isVisible('#labsBox')));
     await r.ctx.close();
   },
@@ -934,7 +934,7 @@ const tests = {
     duo = await p.evaluate(() => JSON.parse(localStorage['lena:duo']));
     check('T61e', 'Screenshot words join the Duolingo sequence', duo.list.length === 7);
     // The chat gets the word brief
-    await p.click('#backBtn'); await p.waitForTimeout(300); await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.click('#backBtn'); await p.waitForTimeout(300); await p.click('#chatBtn'); await p.waitForTimeout(400);
     await p.fill('#input', 'Ich bin tired'); await p.click('#sendBtn'); await p.waitForTimeout(600);
     const sys = log.calls.at(-1).systemInstruction.parts[0].text;
     check('T61f', 'Lena\'s chat instructions have the word rules, Duolingo unit, fresh Duolingo words (newest first), weak words and next words', ['WORD CHOICE', 'FRESH FROM DUOLINGO', 'WEAK WORDS', 'GOOD NEXT NEW WORDS', 'Section 1, Unit 3: Fake unit 3', 'taught_words'].every(k => sys.includes(k)) && /FRESH FROM DUOLINGO \(newest first\): [^\n]*Ding3/.test(sys), sys.split('\n').filter(l => /DUOLINGO/.test(l)).join(' / '));
@@ -952,8 +952,15 @@ const tests = {
   },
   async T62_call_in_app(b){
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, level: 'A2' } });
+    await p.route('**/labs/voice-test.html*', r => r.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>call</title><p>call page</p>' }));
     await p.waitForTimeout(300);
-    check('T62a', 'Advanced home has a Videoanruf button that opens the call', await p.isVisible('#callBtn') && (await p.getAttribute('#callBtn', 'href')) === 'labs/voice-test.html');
+    await p.click('#chatBtn'); await p.waitForTimeout(200); await p.click('#backBtn'); await p.waitForTimeout(200);
+    const [nav] = await Promise.all([p.waitForURL(/voice-test\.html/, { timeout: 4000 }).then(() => p.url()).catch(() => ''), p.click('#talkBtn')]);
+    check('T62a', 'Advanced home: the main button (Videoanruf) opens the video call', /labs\/voice-test\.html$/.test(nav), nav);
+    await p.goBack(); await p.waitForTimeout(700);
+    const [nav2] = await Promise.all([p.waitForURL(/voice-test\.html/, { timeout: 4000 }).then(() => p.url()).catch(() => ''), (async () => { await p.fill('#topicInput', 'Cricket'); await p.click('#topicBtn'); })()]);
+    check('T62g', 'Naming a topic starts the video call on that topic', /voice-test\.html\?topic=Cricket$/.test(nav2), nav2);
+    await p.goBack(); await p.waitForTimeout(700);
     const before = await p.evaluate(() => [JSON.parse(localStorage['lena:sessions']), JSON.parse(localStorage['lena:days'] || '[]').length, JSON.parse(localStorage['lena:time'] || '{"total":0}').total]);
     await p.evaluate(() => localStorage.setItem('lena:callWords', JSON.stringify([{ text: 'Ich trinke Tee', fixes: [{ you: 'Ich habe gegangen', better: 'Ich bin gegangen.', why: 'gehen takes sein' }] }, { call: { sec: 300, turns: 4 }, at: Date.now() }])));
     await p.reload(); await p.waitForTimeout(900);
@@ -962,7 +969,12 @@ const tests = {
     check('T62b', 'A call counts as a chat, a practice day and time with Lena', after[0] === before[0] + 1 && after[1].includes(day) && after[2] >= before[2] + 300, JSON.stringify([before, after.slice(0, 3)]));
     check('T62c', 'Mistakes Lena noticed in the call join your mistakes list', after[3] && after[3].better === 'Ich bin gegangen.');
     await p.evaluate(() => { localStorage.setItem('lena:adv', 'false'); }); await p.reload(); await p.waitForTimeout(700);
-    check('T62d', 'The simple home has a video call link too', await p.isVisible('#callBtn1'));
+    const [nav3] = await Promise.all([p.waitForURL(/voice-test\.html/, { timeout: 4000 }).then(() => p.url()).catch(() => ''), p.click('#goBtn')]);
+    check('T62d', 'Simple home: the big button opens the video call; text chat is a link below', /voice-test\.html$/.test(nav3) && true, nav3);
+    await p.goBack(); await p.waitForTimeout(700);
+    check('T62h', 'Title bar has My words and Settings icons on the home screen', await p.isVisible('#barWords') && await p.isVisible('#barSet') && await p.isVisible('#chatBtn1'));
+    await p.click('#barWords'); await p.waitForTimeout(300);
+    check('T62i', 'The words icon opens My words', await p.isVisible('#words'));
     check('T62e', 'No sideways scrolling on the simple home', await overflow(p) <= 0);
     check('T62f', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
     await ctx.close();
@@ -973,7 +985,7 @@ const tests = {
       const tag = scheme + w;
       await p.screenshot({ path: SHOTS + `home_${tag}.png` });
       const o1 = await overflow(p);
-      await p.click('#goBtn'); await p.waitForTimeout(600); await p.screenshot({ path: SHOTS + `chat_${tag}.png` });
+      await p.click('#chatBtn1'); await p.waitForTimeout(600); await p.screenshot({ path: SHOTS + `chat_${tag}.png` });
       await p.click('#backBtn'); await p.click('#toNews'); await p.waitForTimeout(1200); await p.screenshot({ path: SHOTS + `news_${tag}.png` });
       const o2 = await overflow(p);
       await p.click('#backBtn'); await p.click('#toAdv'); await p.waitForTimeout(400); await p.screenshot({ path: SHOTS + `adv_${tag}.png` });

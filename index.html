@@ -86,6 +86,9 @@ p.lead{color:var(--muted);margin:0 0 16px}
 .disc:active::before{transform:scale(.94)}
 .tapcap{text-align:center;margin:0;font-size:16px;font-weight:500}
 .foot1{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;padding-top:6px}
+.bar h1:has(+ .baricon:not([hidden])){flex:0 1 auto}#barSet:not([hidden]){margin-right:auto}
+.baricon{background:transparent;border:0;padding:6px;margin-left:2px;color:var(--ink);display:inline-flex;align-items:center;cursor:pointer}.baricon svg{width:20px;height:20px}.baricon[hidden]{display:none}
+.linkbtn{background:transparent;border-top:0;border-left:0;border-right:0;padding:0 2px 2px;font-family:inherit;cursor:pointer}
 .callink{display:block;text-align:center;margin:6px auto 0;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;border-bottom:2px solid var(--gold);width:max-content}
 a.hero{text-decoration:none;box-sizing:border-box}
 .storylink{background:transparent;border:0;padding:0 2px 2px;font-weight:600;font-size:16px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:0;border-bottom:2px solid var(--gold)}
@@ -423,6 +426,8 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
   <header class="bar pad">
     <img class="logo-img" src="icon-192.png" alt="">
     <h1 id="title">Lena</h1>
+    <button class="baricon" id="barWords" aria-label="My words" title="My words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7M8 11h5"/></svg></button>
+    <button class="baricon" id="barSet" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <span class="ver" id="ver"></span>
     <button class="ghost" id="backBtn" hidden>Home</button>
     <button class="ghost" id="endBtn" hidden>Finish</button>
@@ -446,11 +451,11 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
     <span class="goal1" id="goal1"></span>
     <button class="ach1" id="ach1" aria-label="Erfolge, achievements">🏆 0</button>
     <p class="hello" lang="de">Hallo!<br>Ich bin <span>Lena.</span></p>
-    <button class="disc" id="goBtn" aria-label="Start talking with Lena">
+    <button class="disc" id="goBtn" aria-label="Video call with Lena">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
     </button>
-    <p class="sub-en tapcap" id="tapCap">Tap and start talking</p>
-    <a class="callink" id="callBtn1" href="labs/voice-test.html">📹 Video call with Lena</a>
+    <p class="sub-en tapcap" id="tapCap">Tap to video-call Lena</p>
+    <button class="callink linkbtn" id="chatBtn1">Text chat instead</button>
     <button class="send setup" id="setupBtn" hidden>Set up Lena's key first</button>
     <div class="foot1">
       <button class="edge" id="toNews" aria-label="Open the news"><span aria-hidden="true">‹</span> Nachrichten</button>
@@ -461,12 +466,12 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
 
   <main class="scroll pad" id="home">
     <div class="notice" id="needKey" hidden>Lena needs a key before she can talk. Open <b>Settings</b> and paste your Gemini (free) or Claude key.</div>
-    <button class="hero prime" id="talkBtn"><span class="big" lang="de">Einfach reden</span><span class="small" id="talkSmall">Free chat. Lena picks an everyday topic.</span></button>
+    <button class="hero prime" id="talkBtn"><span class="big" lang="de">Videoanruf</span><span class="small" id="talkSmall">Video call with Lena. She picks an everyday topic.</span></button>
     <div class="topicrow">
       <input type="text" id="topicInput" placeholder="…or name a topic: cricket, Diwali, work" autocomplete="off">
       <button class="send" id="topicBtn">Talk</button>
     </div>
-    <a class="hero" id="callBtn" href="labs/voice-test.html"><span class="big" lang="de">Videoanruf</span><span class="small">Video call with Lena. Talk live; she listens, answers and reacts.</span></a>
+    <button class="hero" id="chatBtn"><span class="big" lang="de">Einfach schreiben</span><span class="small" id="chatSmall">Text chat: type or send voice notes, with corrections.</span></button>
     <button class="hero" id="vocabBtn"><span class="big" lang="de">Vokabeln</span><span class="small">See the English, say the German.</span></button>
     <div class="stats">
       <div class="stat"><b id="sStreak">0</b><span>Streak</span></div>
@@ -929,8 +934,9 @@ function show(v, title){
   $("backBtn").hidden = isHome || v === "gate" || v === "onboard";
   hidePop();
   $("endBtn").hidden = v !== "chat";
-  $("setBtn").hidden = !(S.adv && v === "home");
+  $("setBtn").hidden = true; // the title-bar icon opens Settings
   $("advBtn").hidden = !isHome;
+  $("barWords").hidden = $("barSet").hidden = !isHome;
   $("advBtn").classList.toggle("on", S.adv); $("advBtn").setAttribute("aria-pressed", String(S.adv));
   $("title").textContent = title || "Lena";
   if (isHome) { renderHome(); if (!achReady) { achReady = true; achSoon(); } reloadIfQuiet(); }
@@ -944,7 +950,12 @@ function animateIn(...els){
   els.filter(Boolean).forEach(el => { el.classList.remove("vt-fade", "vt-right", "vt-left", "vt-up"); void el.offsetWidth; el.classList.add(cls); });
 }
 $("advBtn").onclick = () => { S.adv = !S.adv; persist("adv"); show("home"); };
-$("goBtn").onclick = openTalk;
+$("goBtn").onclick = () => openCall();
+$("chatBtn1").onclick = openTalk;
+// The video call is Lena's main way to talk; the text chat stays for typing and voice notes.
+function openCall(topic){ if (!S.key) { renderSettings(); show("settings", "Settings"); return; } saveBrief(); location.href = "labs/voice-test.html" + (topic ? "?topic=" + encodeURIComponent(topic) : ""); }
+$("barWords").onclick = () => { renderWords(); show("words", "Words"); };
+$("barSet").onclick = () => { renderSettings(); show("settings", "Settings"); };
 $("setupBtn").onclick = () => { renderSettings(); show("settings", "Settings"); };
 function goalStats(g){
   const known = new Set(allWords().map(w => w.toLowerCase()));
@@ -978,8 +989,9 @@ function renderHome(){
   if (store.get("callWords", []).length && applyCallWords()) widgetSoon();
   saveBrief();
   $("needKey").hidden = !!S.key; $("setupBtn").hidden = !!S.key;
-  $("tapCap").textContent = S.chat ? "Tap to carry on your chat" : "Tap and start talking";
-  $("talkSmall").textContent = S.chat ? "Carry on where you left off." : "Free chat. Lena picks an everyday topic.";
+  $("tapCap").textContent = "Tap to video-call Lena";
+  $("chatBtn1").textContent = S.chat ? "Carry on your text chat" : "Text chat instead";
+  $("chatSmall").textContent = S.chat ? "Carry on where you left off." : "Text chat: type or send voice notes, with corrections.";
   $("sStreak").textContent = streak(); $("sSessions").textContent = S.sessions;
   const h = heatCounts(); $("sWords").textContent = h.warm + h.hot;
   renderHeat("heatBar", "heatLegend");
@@ -1009,8 +1021,9 @@ function tellStoryPart(prefix){
   session.part++;
   return d;
 }
-$("talkBtn").onclick = openTalk;
-$("topicBtn").onclick = () => { const t = $("topicInput").value.trim(); if (!t) { $("topicInput").focus(); return; } $("topicInput").value = ""; startChat({ title: "Einfach reden", mode: "free", text: t }); };
+$("talkBtn").onclick = () => openCall();
+$("chatBtn").onclick = openTalk;
+$("topicBtn").onclick = () => { const t = $("topicInput").value.trim(); if (!t) { $("topicInput").focus(); return; } $("topicInput").value = ""; openCall(t); };
 $("topicInput").onkeydown = e => { if (e.key === "Enter") $("topicBtn").click(); };
 $("backBtn").onclick = () => { stopAll(); show("home"); };
 $("wordsBtn").onclick = () => { renderWords(); show("words", "Words"); };
@@ -2175,7 +2188,7 @@ function briefText(withTopic){
   return lines.join("\n");
 }
 // The video call (labs page) reads this from the phone's storage.
-function saveBrief(){ try { store.set("brief", { at: Date.now(), level: S.level, words: allWords().length, duo: duo().at ? duo().words || 0 : duo().list.length, unit: duo().unit || "", rules: BRIEF_RULES, text: briefText(false) }); } catch {} }
+function saveBrief(){ try { store.set("brief", { at: Date.now(), level: S.level, words: allWords().length, duo: duo().at ? duo().words || 0 : duo().list.length, unit: duo().unit || "", known: allWords(), rules: BRIEF_RULES, text: briefText(false) }); } catch {} }
 // Words the learner said in a video call wait in the phone's storage until the app is opened again.
 function applyCallWords(){
   const q = store.get("callWords", null); if (!Array.isArray(q) || !q.length) return 0;
