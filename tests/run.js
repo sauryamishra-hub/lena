@@ -908,15 +908,26 @@ const tests = {
     const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
     await p.click('#learnBtn'); await p.waitForTimeout(400);
     // Duolingo's Words list shows the newest first: pasting it keeps the learning order oldest → newest
-    await p.fill('#duoIn', 'Brot - bread\nder Käse, cheese\nWasser\tw ater'); await p.click('#duoAdd'); await p.waitForTimeout(300);
+    await p.click('#duoFix summary'); await p.fill('#duoIn', 'Brot - bread\nder Käse, cheese\nWasser\tw ater'); await p.click('#duoAdd'); await p.waitForTimeout(300);
     let duo = await p.evaluate(() => JSON.parse(localStorage['lena:duo']));
     check('T61a', 'Pasted Duolingo words are kept in learning order (newest-first list reversed, articles dropped)', duo.list.map(x => x.w).join(',') === 'Wasser,Käse,Brot', JSON.stringify(duo.list.map(x => x.w)));
     await p.fill('#duoIn', 'Milch\nBrot'); await p.click('#duoAdd'); await p.waitForTimeout(300);
     duo = await p.evaluate(() => JSON.parse(localStorage['lena:duo']));
     const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
     check('T61b', 'A later import adds only new words, at the end; words join My words with their meaning', duo.list.map(x => x.w).join(',') === 'Wasser,Käse,Brot,Milch' && ['Brot', 'Käse', 'Milch'].every(w => added.includes(w)));
-    await p.fill('#duoUnit', 'Section 2, Unit 5: Family'); await p.dispatchEvent('#duoUnit', 'change'); await p.waitForTimeout(200);
-    check('T61c', 'The Words screen shows the Duolingo count, unit and newest words', /4 Duolingo words/.test(await p.textContent('#duoSum')) && /Unit 5/.test(await p.textContent('#duoSum')) && /Milch, Brot/.test(await p.textContent('#duoSum')));
+    check('T61c', 'Without the course list, the Words screen shows the imported Duolingo words, newest first', /4 Duolingo words/.test(await p.textContent('#duoSum')) && /Milch, Brot/.test(await p.textContent('#duoSum')) && await p.isVisible('#duoLoad'));
+    // Main input: section + unit, using the course list loaded from a file
+    await p.setInputFiles('#duoCourseFile', __dirname + '/fixtures/duo-course.json'); await p.waitForTimeout(300);
+    await p.fill('#duoSec', '1'); await p.fill('#duoUnitN', '3'); await p.click('#duoSet'); await p.waitForTimeout(300);
+    let ad = await p.evaluate(() => JSON.parse(localStorage['lena:added']));
+    check('T61k', 'Section 1, Unit 3 → the words of course units 1–3 join your words (names left out), with the unit title shown', ['Wort1', 'Ding2', 'Wort3'].every(w => ad.includes(w)) && !ad.includes('Wort4') && !ad.includes('Anna') && /Fake unit 3/.test(await p.textContent('#duoSum')) && !(await p.isVisible('#duoLoad')));
+    await p.fill('#duoSec', '2'); await p.fill('#duoUnitN', '2'); await p.click('#duoSet'); await p.waitForTimeout(300);
+    check('T61l', 'Section 2 starts at course unit 10 by default (Section 2, Unit 2 → unit 11)', /Fake unit 11/.test(await p.textContent('#duoSum')));
+    await p.selectOption('#duoPick', '8'); await p.waitForTimeout(300);
+    ad = await p.evaluate(() => JSON.parse(localStorage['lena:added']));
+    let dd = await p.evaluate(() => JSON.parse(localStorage['lena:duo']));
+    check('T61m', 'Picking the right title moves the section start; words beyond it come off again', dd.starts['2'] === 7 && dd.at === 8 && ad.includes('Wort8') && !ad.includes('Wort9') && !ad.includes('Wort11'), JSON.stringify(dd.starts));
+    await p.fill('#duoSec', '1'); await p.fill('#duoUnitN', '3'); await p.click('#duoSet'); await p.waitForTimeout(300);
     await p.setInputFiles('#duoFile', [__dirname + '/.build/app/icon-192.png', __dirname + '/.build/app/icon-192.png']); await p.waitForTimeout(1200);
     check('T61d', 'Several Duolingo screenshots are read into one tick-list (duplicates once)', (await p.locator('#duoOut input[type=checkbox]').count()) === 3);
     await p.click('#duoShotAdd'); await p.waitForTimeout(200);
@@ -926,12 +937,12 @@ const tests = {
     await p.click('#backBtn'); await p.waitForTimeout(300); await p.click('#talkBtn'); await p.waitForTimeout(400);
     await p.fill('#input', 'Ich bin tired'); await p.click('#sendBtn'); await p.waitForTimeout(600);
     const sys = log.calls.at(-1).systemInstruction.parts[0].text;
-    check('T61f', 'Lena\'s chat instructions have the word rules, Duolingo unit, fresh Duolingo words (newest first), weak words and next words', ['WORD CHOICE', 'FRESH FROM DUOLINGO', 'WEAK WORDS', 'GOOD NEXT NEW WORDS', 'Unit 5', 'taught_words'].every(k => sys.includes(k)) && /FRESH FROM DUOLINGO \(newest first\): [^\n]*Milch, Brot, Käse, Wasser/.test(sys));
+    check('T61f', 'Lena\'s chat instructions have the word rules, Duolingo unit, fresh Duolingo words (newest first), weak words and next words', ['WORD CHOICE', 'FRESH FROM DUOLINGO', 'WEAK WORDS', 'GOOD NEXT NEW WORDS', 'Section 1, Unit 3: Fake unit 3', 'taught_words'].every(k => sys.includes(k)) && /FRESH FROM DUOLINGO \(newest first\): [^\n]*Ding3/.test(sys), sys.split('\n').filter(l => /DUOLINGO/.test(l)).join(' / '));
     const st = await p.evaluate(() => [JSON.parse(localStorage['lena:added']).includes('müde'), JSON.parse(localStorage['lena:stats'])['müde']]);
     check('T61g', 'A German word Lena gives for your English word is saved as a new, weak word', st[0] && st[1] && st[1].c === 0 && st[1].k >= 1 && /müde/.test(await p.textContent('#toast')));
     // The call reads the brief; words said in a call are counted when the app opens again
     const brief = await p.evaluate(() => JSON.parse(localStorage['lena:brief']));
-    check('T61h', 'The app saves the word brief for the video call', brief.duo === 7 && /FRESH FROM DUOLINGO/.test(brief.text) && /WORD CHOICE/.test(brief.rules));
+    check('T61h', 'The app saves the word brief for the video call', brief.duo > 0 && /Fake unit 3/.test(brief.unit) && /FRESH FROM DUOLINGO/.test(brief.text) && /WORD CHOICE/.test(brief.rules));
     await p.evaluate(() => localStorage.setItem('lena:callWords', JSON.stringify([{ text: 'Ich trinke Milch und esse Brot', wrong: ['Brot'], taught: [{ de: 'Löffel', en: 'spoon' }] }])));
     await p.reload(); await p.waitForTimeout(900);
     const after = await p.evaluate(() => [JSON.parse(localStorage['lena:stats']), JSON.parse(localStorage['lena:callWords']), JSON.parse(localStorage['lena:added'])]);

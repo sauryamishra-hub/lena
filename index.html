@@ -341,6 +341,7 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
 .guide .gbig{display:block;text-align:center;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:800;font-size:18px;padding:14px;margin:6px 0 10px}
 .guide .grow{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:45;background:var(--ink);color:var(--bg);padding:12px 16px;font-weight:600;font-size:15px;animation:vtUp .25s ease-out}
+.duopos{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0}.duopos label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}.duopos input{width:5.5em}
 .learnta{width:100%;box-sizing:border-box;border:var(--bw) solid var(--line);background:var(--surface);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;resize:vertical}
 #shotOut .card{margin-top:10px}
 /* achievements */
@@ -518,14 +519,20 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
     <button class="achrow" id="achBtn2"><span>🏆 Erfolge · achievements</span><em id="achN2">0</em></button>
     <div class="links" style="margin:16px 0 20px"><button class="send" id="drillCold">Drill my coldest words</button></div>
     <div id="duoBox" class="card" style="margin-bottom:18px">
-      <p class="label" style="margin-top:0">Your Duolingo words</p>
+      <p class="label" style="margin-top:0">Where you are on Duolingo</p>
+      <div id="duoLoadRow">
+        <p class="hint">Load the Duolingo course list once on this phone: the file <b>duolingo-german-course.json</b> (in your Google Drive, German → claude).</p>
+        <div class="links" style="margin:6px 0"><button class="ghost" id="duoLoad">Load course list</button><input type="file" id="duoCourseFile" accept=".json,application/json" hidden></div>
+      </div>
+      <div class="duopos"><label>Section <input type="number" id="duoSec" min="1" max="9" inputmode="numeric"></label><label>Unit <input type="number" id="duoUnitN" min="1" max="300" inputmode="numeric"></label><button class="send" id="duoSet">Update</button></div>
       <p class="hint" id="duoSum"></p>
-      <p class="hint">In Duolingo open <b>Practice → Words</b>. Screenshot the list (several pages at once is fine) or paste it. Lena keeps your words in the order you learned them and uses the newest ones most.</p>
-      <textarea id="duoIn" class="learnta" rows="3" placeholder="Paste: one word per line, or word - meaning, or a CSV" lang="de" autocapitalize="off"></textarea>
-      <label class="hint" style="display:block;margin:6px 0"><input type="checkbox" id="duoNewest" checked> The list shows my newest words first</label>
-      <div class="links" style="margin:8px 0 6px"><button class="send" id="duoAdd">Add Duolingo words</button><button class="ghost" id="duoShot">From screenshots</button><input type="file" id="duoFile" accept="image/*" multiple hidden></div>
-      <label class="hint" for="duoUnit" style="display:block;margin-top:10px">Where you are on Duolingo (optional)</label>
-      <input type="text" id="duoUnit" style="width:100%;box-sizing:border-box" placeholder="e.g. Section 2, Unit 5: Talk about your family">
+      <div id="duoPickRow" hidden><label class="hint" for="duoPick" style="display:block">Different title in your Duolingo? Pick your unit:</label><select id="duoPick" style="width:100%"></select></div>
+      <details id="duoFix" style="margin-top:10px"><summary class="hint">Correct with screenshots or a pasted list</summary>
+        <p class="hint">In Duolingo open <b>Practice → Words</b>. Screenshots or a pasted list add any words the course list missed.</p>
+        <textarea id="duoIn" class="learnta" rows="3" placeholder="Paste: one word per line, or word - meaning, or a CSV" lang="de" autocapitalize="off"></textarea>
+        <label class="hint" style="display:block;margin:6px 0"><input type="checkbox" id="duoNewest" checked> The list shows my newest words first</label>
+        <div class="links" style="margin:8px 0 6px"><button class="send" id="duoAdd">Add Duolingo words</button><button class="ghost" id="duoShot">From screenshots</button><input type="file" id="duoFile" accept="image/*" multiple hidden></div>
+      </details>
       <div id="duoOut"></div>
     </div>
     <div id="learnBox">
@@ -776,7 +783,7 @@ const DEFAULTS = {
   provider: "gemini", key: "", level: "A1", voice: "", rate: 0.9, autoSpeak: true, autoSend: false, autoListen: false, theme: "light",
   seeded: false, recentStories: [], model: "", adv: false, added: [], mistakes: [], days: [], sessions: 0, recentTopics: [],
   stats: {}, en: {}, onboarded: false, placement: null, chat: null, hear: "ai", prefsV2: false, interests: {}, newPerRound: 3, voiceOut: "auto",
-  ach: {}, achInit: false, time: { total: 0, days: {} }, duo: { list: [], unit: "" }, counts: { voice: 0, stories: 0, newsDays: [], vRounds: 0, perfect: 0 }
+  ach: {}, achInit: false, time: { total: 0, days: {} }, duo: { list: [], unit: "", sec: 0, u: 0, at: 0, starts: {}, auto: [] }, counts: { voice: 0, stories: 0, newsDays: [], vRounds: 0, perfect: 0 }
 };
 const S = {}; Object.keys(DEFAULTS).forEach(k => S[k] = store.get(k, structuredClone(DEFAULTS[k])));
 const SYNCED = ["theme","onboarded","placement","autoListen","seeded","added","mistakes","days","sessions","recentTopics","stats","en","key","provider","level","rate","autoSpeak","autoSend","adv","chat","hear","prefsV2","recentStories","interests","newPerRound","ach","achInit","counts","time","duo"];
@@ -1753,11 +1760,37 @@ async function readShot(file){
   return (Array.isArray(j) ? j : j.words || []).filter(x => x && x.w).slice(0, 120);
 }
 function renderDuo(){
-  const d = duo(), f = duoFresh(8).reverse();
-  $("duoSum").innerHTML = d.list.length ? `<b>${d.list.length}</b> Duolingo words${d.unit ? " · " + esc(d.unit) : ""}<br>Newest: <span lang="de">${esc(f.join(", "))}</span>` : "No Duolingo words yet.";
-  if (document.activeElement !== $("duoUnit")) $("duoUnit").value = d.unit || "";
+  const d = duo(), c = duoCourse(), f = duoFresh(8).reverse();
+  $("duoLoadRow").hidden = !!c;
+  if (document.activeElement !== $("duoSec")) $("duoSec").value = d.sec || "";
+  if (document.activeElement !== $("duoUnitN")) $("duoUnitN").value = d.u || "";
+  if (c && d.at) {
+    $("duoSum").innerHTML = `<b>${esc(c.units[d.at - 1].t)}</b> (course unit ${d.at} of ${c.units.length})<br>Lena counts <b>${d.words || 0}</b> Duolingo words as learned. Fresh: <span lang="de">${esc(f.join(", "))}</span>`;
+    $("duoPickRow").hidden = false;
+    const lo = Math.max(1, d.at - 15), hi = Math.min(c.units.length, d.at + 15);
+    $("duoPick").innerHTML = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k).map(i => `<option value="${i}"${i === d.at ? " selected" : ""}>${i === d.at ? "✓ " : ""}${esc(c.units[i - 1].t)}</option>`).join("");
+  } else {
+    $("duoPickRow").hidden = true;
+    $("duoSum").innerHTML = d.list.length ? `<b>${d.list.length}</b> Duolingo words${d.unit ? " · " + esc(d.unit) : ""}<br>Newest: <span lang="de">${esc(f.join(", "))}</span>` : c ? "Enter your section and unit." : "";
+  }
 }
-$("duoUnit").onchange = () => { duo().unit = $("duoUnit").value.trim().slice(0, 80); persist("duo"); saveBrief(); renderDuo(); };
+$("duoLoad").onclick = () => $("duoCourseFile").click();
+$("duoCourseFile").onchange = async () => {
+  const f = $("duoCourseFile").files[0]; $("duoCourseFile").value = ""; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (!j || j.kind !== "lena-duolingo-course" || !Array.isArray(j.units) || !j.units.length) throw 0;
+    store.set("duoCourse", { from: j.from || "", units: j.units.map(u => ({ t: String(u.t || ""), w: (u.w || []).filter(x => Array.isArray(x) && x[0]).map(x => [String(x[0]), String(x[1] || "")]) })) });
+    const d = duo(); if (d.sec && d.u) setDuoPos(d.sec, d.u);
+    $("duoOut").innerHTML = `<p class="hint">Course list loaded: ${j.units.length} units.</p>`; renderWords();
+  } catch { $("duoOut").innerHTML = `<p class="err">That isn't Lena's Duolingo course file.</p>`; }
+};
+$("duoSet").onclick = () => {
+  const sec = Math.round(+$("duoSec").value), u = Math.round(+$("duoUnitN").value);
+  if (!(sec >= 1 && u >= 1)) { $("duoOut").innerHTML = `<p class="err">Enter a section and a unit number.</p>`; return; }
+  const n = setDuoPos(sec, u); $("duoOut").innerHTML = n ? `<p class="hint">Added ${n} word${n === 1 ? "" : "s"} from Duolingo to your words.</p>` : ""; renderWords();
+};
+// Picking the right title moves where this section starts, so later units in the section line up too.
+$("duoPick").onchange = () => { const d = duo(), i = +$("duoPick").value; if (!d.sec || !d.u || !i) return; d.starts[d.sec] = i - d.u + 1; const n = setDuoPos(d.sec, d.u);
+  $("duoOut").innerHTML = `<p class="hint">Got it: Section ${d.sec} starts at course unit ${d.starts[d.sec]}.${n ? ` Added ${n} words.` : ""}</p>`; renderWords(); };
 $("duoAdd").onclick = () => {
   const n = addDuo(parseWordList($("duoIn").value), $("duoNewest").checked); $("duoIn").value = ""; renderWords();
   $("duoAdd").textContent = n ? `Added ${n}` : "Already there"; setTimeout(() => $("duoAdd").textContent = "Add Duolingo words", 1800);
@@ -2063,8 +2096,37 @@ const strongWords = (n = 15) => allWords().map(w => [w, warmth(w)]).filter(x => 
 const topicWords = (n = 15) => session && session.tag ? allWords().filter(w => (bankOf(w) || {}).tag === session.tag).slice(0, n) : [];
 
 /* ---------- Duolingo: the words learned there, in the order they were learned ---------- */
-function duo(){ if (!S.duo || typeof S.duo !== "object") S.duo = { list: [], unit: "" }; if (!Array.isArray(S.duo.list)) S.duo.list = []; return S.duo; }
-const duoFresh = (n = 20) => duo().list.slice(-n).map(x => x.w);
+function duo(){ if (!S.duo || typeof S.duo !== "object") S.duo = { list: [], unit: "" }; const d = S.duo;
+  if (!Array.isArray(d.list)) d.list = []; if (!Array.isArray(d.auto)) d.auto = []; if (!d.starts || typeof d.starts !== "object") d.starts = {}; return d; }
+// The course list (units in order, each with its title and words) is loaded from a file once per phone; it isn't part of this public app.
+const duoCourse = () => { const c = store.get("duoCourse", null); return c && Array.isArray(c.units) && c.units.length ? c : null; };
+// Where each section starts (unit number in the whole course). Defaults are a guess; picking the right title corrects them.
+const DUO_STARTS = { 1: 1, 2: 10, 3: 34, 4: 62, 5: 113 };
+function duoStart(sec){ const d = duo(); if (d.starts[sec]) return d.starts[sec]; if (DUO_STARTS[sec]) return DUO_STARTS[sec]; return DUO_STARTS[5] + 40 * (sec - 5); }
+const duoAbs = (sec, u) => duoStart(sec) + u - 1;
+// Words of a course unit (1-based), without names of people and places.
+const duoUnitWords = i => { const c = duoCourse(), un = c && c.units[i - 1]; return un ? un.w.filter(([de, en]) => de && !(String(en).toLowerCase() === de.toLowerCase() && /^[A-Z]/.test(de) && !entryInfo(de))) : []; };
+// Fresh words: this unit's and the one before (newest first); without the course list, the newest imported words.
+function duoFresh(n = 20){
+  const d = duo();
+  if (d.at && duoCourse()) { const ws = [...duoUnitWords(d.at), ...duoUnitWords(d.at - 1)].map(x => x[0]); const extra = d.list.filter(x => x.at > (d.setAt || 0)).map(x => x.w).reverse(); return [...new Set([...extra, ...ws])].slice(0, Math.max(n, 30)).reverse(); }
+  return d.list.slice(-n).map(x => x.w);
+}
+// Sets the Duolingo position: every word of the units up to here joins your words (those added this way before and
+// no longer in range, and never used, are taken off again).
+function setDuoPos(sec, u){
+  const d = duo(), c = duoCourse(); d.sec = sec; d.u = u; if (!c) { d.unit = `Section ${sec}, Unit ${u}`; persist("duo"); saveBrief(); return 0; }
+  const at = Math.max(1, Math.min(c.units.length, duoAbs(sec, u))); d.at = at; d.setAt = Date.now();
+  d.unit = `Section ${sec}, Unit ${u}: ${c.units[at - 1].t}`;
+  const want = new Map(); for (let i = 1; i <= at; i++) duoUnitWords(i).forEach(([de, en]) => { const w = de.replace(/^(der|die|das) /i, "").trim(); if (w && w.length <= 40 && !want.has(w.toLowerCase())) want.set(w.toLowerCase(), [w, en]); });
+  const drop = new Set(d.auto.filter(w => !want.has(w.toLowerCase()) && !((S.stats || {})[w.toLowerCase()] || {}).s).map(w => w.toLowerCase()));
+  if (drop.size) { S.added = S.added.filter(w => !drop.has(w.toLowerCase())); d.auto = d.auto.filter(w => !drop.has(w.toLowerCase())); persist("added"); }
+  const known = new Set(allWords().map(w => w.toLowerCase())), add = [];
+  want.forEach(([w, en]) => { if (!known.has(w.toLowerCase())) { add.push(w); if (en && !enOf(w)) S.en[w] = en.split(",")[0].trim(); } });
+  if (add.length) { S.added = [...S.added, ...add]; d.auto = [...d.auto, ...add]; persist("added"); persist("en"); }
+  d.words = want.size; persist("duo"); saveBrief();
+  return add.length;
+}
 const duoFreshSet = () => new Set(duoFresh().map(w => w.toLowerCase()));
 // Adds words in learning order (oldest first; pass newestFirst for lists that show the newest at the top).
 // Words already in the sequence keep their place. Returns how many were new.
@@ -2099,7 +2161,7 @@ const BRIEF_RULES = `WORD CHOICE
 function briefText(withTopic){
   const d = duo(), fresh = duoFresh(), topic = withTopic ? topicWords() : [];
   const lines = [`WORDS THE LEARNER KNOWS: ${allWords().join(", ")}`];
-  if (d.list.length) lines.push(`DUOLINGO: the learner also learns on Duolingo (${d.list.length} words so far${d.unit ? "; now at " + d.unit : ""}).`, `FRESH FROM DUOLINGO (newest first): ${fresh.slice().reverse().join(", ")}`);
+  if (d.list.length || d.at) lines.push(`DUOLINGO: the learner also learns on Duolingo (${d.at ? (d.words || 0) + " words in the units done so far" : d.list.length + " words so far"}${d.unit ? "; now at " + d.unit : ""}).`, `FRESH FROM DUOLINGO (newest first): ${fresh.slice().reverse().join(", ")}`);
   const strong = strongWords(); if (strong.length) lines.push(`STRONG WORDS (known well): ${strong.join(", ")}`);
   lines.push(`WEAK WORDS (worth practising: cold, often wrong or due for review): ${focusWords().join(", ")}`);
   if (topic.length) lines.push(`TOPIC WORDS (known words for this chat): ${topic.join(", ")}`);
@@ -2107,7 +2169,7 @@ function briefText(withTopic){
   return lines.join("\n");
 }
 // The video call (labs page) reads this from the phone's storage.
-function saveBrief(){ try { store.set("brief", { at: Date.now(), level: S.level, words: allWords().length, duo: duo().list.length, rules: BRIEF_RULES, text: briefText(false) }); } catch {} }
+function saveBrief(){ try { store.set("brief", { at: Date.now(), level: S.level, words: allWords().length, duo: duo().at ? duo().words || 0 : duo().list.length, unit: duo().unit || "", rules: BRIEF_RULES, text: briefText(false) }); } catch {} }
 // Words the learner said in a video call wait in the phone's storage until the app is opened again.
 function applyCallWords(){
   const q = store.get("callWords", null); if (!Array.isArray(q) || !q.length) return 0;
