@@ -86,6 +86,8 @@ p.lead{color:var(--muted);margin:0 0 16px}
 .disc:active::before{transform:scale(.94)}
 .tapcap{text-align:center;margin:0;font-size:16px;font-weight:500}
 .foot1{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;padding-top:6px}
+.callink{display:block;text-align:center;margin:6px auto 0;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;border-bottom:2px solid var(--gold);width:max-content}
+a.hero{text-decoration:none;box-sizing:border-box}
 .storylink{background:transparent;border:0;padding:0 2px 2px;font-weight:600;font-size:16px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:0;border-bottom:2px solid var(--gold)}
 .storylink .up{font-size:14px;line-height:1;color:var(--accent)}
 .edge{background:transparent;border:0;padding:4px 0;font-size:13px;font-weight:600;color:var(--muted);justify-self:start}
@@ -448,6 +450,7 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
     </button>
     <p class="sub-en tapcap" id="tapCap">Tap and start talking</p>
+    <a class="callink" id="callBtn1" href="labs/voice-test.html">📹 Video call with Lena</a>
     <button class="send setup" id="setupBtn" hidden>Set up Lena's key first</button>
     <div class="foot1">
       <button class="edge" id="toNews" aria-label="Open the news"><span aria-hidden="true">‹</span> Nachrichten</button>
@@ -463,6 +466,7 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
       <input type="text" id="topicInput" placeholder="…or name a topic: cricket, Diwali, work" autocomplete="off">
       <button class="send" id="topicBtn">Talk</button>
     </div>
+    <a class="hero" id="callBtn" href="labs/voice-test.html"><span class="big" lang="de">Videoanruf</span><span class="small">Video call with Lena. Talk live; she listens, answers and reacts.</span></a>
     <button class="hero" id="vocabBtn"><span class="big" lang="de">Vokabeln</span><span class="small">See the English, say the German.</span></button>
     <div class="stats">
       <div class="stat"><b id="sStreak">0</b><span>Streak</span></div>
@@ -748,7 +752,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.11";
+const VERSION = "2.7.12";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -909,6 +913,8 @@ function bestStreak(){
 // True when yesterday was missed and today isn't done yet: the freeze day is in use.
 function onFreeze(){ const set = new Set(S.days), y = new Date(); y.setDate(y.getDate()-1); return streak() > 0 && !set.has(today()) && !set.has(dayKey(y)); }
 
+// Coming back from the video call (it may restore this page from memory): count the call's words.
+addEventListener("pageshow", e => { if (e.persisted && (current === "home" || current === "simple")) renderHome(); });
 /* ---------- views ---------- */
 const VIEWS = ["gate","simple","home","chat","words","summary","settings","vocab","news","onboard","ach"];
 let current = "home";
@@ -969,7 +975,7 @@ function renderGoal(id){
     <div class="gsteps">${steps}</div>`;
 }
 function renderHome(){
-  if (applyCallWords()) widgetSoon();
+  if (store.get("callWords", []).length && applyCallWords()) widgetSoon();
   saveBrief();
   $("needKey").hidden = !!S.key; $("setupBtn").hidden = !!S.key;
   $("tapCap").textContent = S.chat ? "Tap to carry on your chat" : "Tap and start talking";
@@ -2154,14 +2160,14 @@ function parseWordList(text){
 /* ---------- the word brief: what Lena knows about your words, shared by the chat and the video call ---------- */
 const BRIEF_RULES = `WORD CHOICE
 - About 95% of your words should be ones the learner knows (WORDS THE LEARNER KNOWS, plus the most basic words like ich, und, ja). If they seem lost, use even more known words.
-- Prefer FRESH FROM DUOLINGO words: the learner just learned them and should meet them in real conversation. Use one or two per reply when they fit.
+- Every word the learner has met on Duolingo, from ALL the units and sections done so far, is in WORDS THE LEARNER KNOWS: use any of them freely, old units as much as new ones. FRESH FROM DUOLINGO only marks the newest few: bring one in now and then when it fits, but never limit yourself to the current unit or its topic.
 - WEAK WORDS: about every second reply, ask a question whose natural answer uses one WEAK WORD (never say it is practice). When the learner uses it, praise briefly.
 - Start the conversation with STRONG WORDS so the learner warms up, bring in weak words in the middle, and end on something easy to answer.
 - ENGLISH WORDS: when the learner uses an English word because they don't know the German, give the German naturally in your reply (e.g. "Ah, müde, du bist müde?") and keep using it later.`;
 function briefText(withTopic){
   const d = duo(), fresh = duoFresh(), topic = withTopic ? topicWords() : [];
   const lines = [`WORDS THE LEARNER KNOWS: ${allWords().join(", ")}`];
-  if (d.list.length || d.at) lines.push(`DUOLINGO: the learner also learns on Duolingo (${d.at ? (d.words || 0) + " words in the units done so far" : d.list.length + " words so far"}${d.unit ? "; now at " + d.unit : ""}).`, `FRESH FROM DUOLINGO (newest first): ${fresh.slice().reverse().join(", ")}`);
+  if (d.list.length || d.at) lines.push(`DUOLINGO: the learner also learns on Duolingo (${d.at ? (d.words || 0) + " words from all the units done so far, all listed as known" : d.list.length + " words so far"}${d.unit ? "; currently at " + d.unit : ""}).`, `FRESH FROM DUOLINGO (newest first): ${fresh.slice().reverse().join(", ")}`);
   const strong = strongWords(); if (strong.length) lines.push(`STRONG WORDS (known well): ${strong.join(", ")}`);
   lines.push(`WEAK WORDS (worth practising: cold, often wrong or due for review): ${focusWords().join(", ")}`);
   if (topic.length) lines.push(`TOPIC WORDS (known words for this chat): ${topic.join(", ")}`);
@@ -2184,6 +2190,12 @@ function applyCallWords(){
     (item.wrong || []).forEach(x => { const w = entryFor(x); if (w && !used.has(w)) { bump(w, "s"); bump(w, "x"); n++; } });
     learnTaught(item.taught, true);
     noteInterest([...used]);
+    if (Array.isArray(item.fixes) && item.fixes.length) { S.mistakes = [...item.fixes.filter(f => f && f.better).map(f => ({ you: String(f.you || ""), better: String(f.better), why: String(f.why || ""), at: today() })), ...S.mistakes].slice(0, 200); persist("mistakes"); }
+    if (item.call && item.call.sec > 0) {
+      const t = timeObj(), day = dayKey(new Date(item.at || Date.now())), sec = Math.min(4 * 3600, Math.round(item.call.sec));
+      t.total += sec; t.days[day] = (t.days[day] || 0) + sec; persist("time");
+      if (item.call.turns > 0) { S.sessions += 1; persist("sessions"); const cc = achCounts(); cc.calls = (cc.calls || 0) + 1; persist("counts"); if (!S.days.includes(day)) { S.days = [...S.days.slice(-90), day].sort(); persist("days"); } }
+    }
   });
   persist("stats");
   return n;
