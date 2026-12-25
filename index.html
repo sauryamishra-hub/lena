@@ -517,11 +517,22 @@ textarea{flex:1;min-width:0;resize:none;font-size:17px;max-height:120px}
     <div class="goal" id="goalBox2"></div>
     <button class="achrow" id="achBtn2"><span>🏆 Erfolge · achievements</span><em id="achN2">0</em></button>
     <div class="links" style="margin:16px 0 20px"><button class="send" id="drillCold">Drill my coldest words</button></div>
+    <div id="duoBox" class="card" style="margin-bottom:18px">
+      <p class="label" style="margin-top:0">Your Duolingo words</p>
+      <p class="hint" id="duoSum"></p>
+      <p class="hint">In Duolingo open <b>Practice → Words</b>. Screenshot the list (several pages at once is fine) or paste it. Lena keeps your words in the order you learned them and uses the newest ones most.</p>
+      <textarea id="duoIn" class="learnta" rows="3" placeholder="Paste: one word per line, or word - meaning, or a CSV" lang="de" autocapitalize="off"></textarea>
+      <label class="hint" style="display:block;margin:6px 0"><input type="checkbox" id="duoNewest" checked> The list shows my newest words first</label>
+      <div class="links" style="margin:8px 0 6px"><button class="send" id="duoAdd">Add Duolingo words</button><button class="ghost" id="duoShot">From screenshots</button><input type="file" id="duoFile" accept="image/*" multiple hidden></div>
+      <label class="hint" for="duoUnit" style="display:block;margin-top:10px">Where you are on Duolingo (optional)</label>
+      <input type="text" id="duoUnit" style="width:100%;box-sizing:border-box" placeholder="e.g. Section 2, Unit 5: Talk about your family">
+      <div id="duoOut"></div>
+    </div>
     <div id="learnBox">
-      <p class="label">Learned new words? (Duolingo, a class, a book)</p>
+      <p class="label">Learned words somewhere else? (a class, a book)</p>
       <textarea id="addInput" class="learnta" rows="3" placeholder="Type or paste them: Apfel, morgen, ich möchte… (one per line is fine too)" lang="de" autocapitalize="off"></textarea>
       <div class="links" style="margin:8px 0 6px"><button class="send" id="addBtn">Add words</button><button class="ghost" id="shotBtn">From a screenshot</button><input type="file" id="shotFile" accept="image/*" hidden></div>
-      <p class="hint">Tip: in Duolingo, open your word list, take a screenshot and add it here. Or just tell Lena in a chat: “I learned Apfel and Banane today.”</p>
+      <p class="hint">Or just tell Lena in a chat: “I learned Apfel and Banane today.”</p>
       <div id="shotOut"></div>
     </div>
     <div id="wordList"></div>
@@ -730,7 +741,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.9";
+const VERSION = "2.7.10";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -765,10 +776,10 @@ const DEFAULTS = {
   provider: "gemini", key: "", level: "A1", voice: "", rate: 0.9, autoSpeak: true, autoSend: false, autoListen: false, theme: "light",
   seeded: false, recentStories: [], model: "", adv: false, added: [], mistakes: [], days: [], sessions: 0, recentTopics: [],
   stats: {}, en: {}, onboarded: false, placement: null, chat: null, hear: "ai", prefsV2: false, interests: {}, newPerRound: 3, voiceOut: "auto",
-  ach: {}, achInit: false, time: { total: 0, days: {} }, counts: { voice: 0, stories: 0, newsDays: [], vRounds: 0, perfect: 0 }
+  ach: {}, achInit: false, time: { total: 0, days: {} }, duo: { list: [], unit: "" }, counts: { voice: 0, stories: 0, newsDays: [], vRounds: 0, perfect: 0 }
 };
 const S = {}; Object.keys(DEFAULTS).forEach(k => S[k] = store.get(k, structuredClone(DEFAULTS[k])));
-const SYNCED = ["theme","onboarded","placement","autoListen","seeded","added","mistakes","days","sessions","recentTopics","stats","en","key","provider","level","rate","autoSpeak","autoSend","adv","chat","hear","prefsV2","recentStories","interests","newPerRound","ach","achInit","counts","time"];
+const SYNCED = ["theme","onboarded","placement","autoListen","seeded","added","mistakes","days","sessions","recentTopics","stats","en","key","provider","level","rate","autoSpeak","autoSend","adv","chat","hear","prefsV2","recentStories","interests","newPerRound","ach","achInit","counts","time","duo"];
 let userRef = null, syncTimer = null;
 const WIDGET_KEYS = ["days", "stats", "added", "sessions", "level"];
 let widgetPort = null, widgetTimer = null;
@@ -870,7 +881,7 @@ function nextNewWords(n = 6){
   const max = (LEVEL_NUM[S.level] || 1) + 1;
   const goal = new Set(currentGoal().g.words.map(b => b.w.toLowerCase()));
   return BANK.filter(b => !known.has(b.w.toLowerCase()) && b.lvl <= max && b.tag !== "g")
-    .map(b => [b, importance(b.w) + sameArea(b.w) + (goal.has(b.w.toLowerCase()) ? 20 : 0) + Math.random() * 10]).sort((a, c) => c[1] - a[1]).slice(0, n).map(x => x[0]);
+    .map(b => [b, importance(b.w) + sameArea(b.w) + (goal.has(b.w.toLowerCase()) ? 20 : 0) + Math.min(15, 3 * ((S.interests || {})[b.tag] || 0)) + Math.random() * 10]).sort((a, c) => c[1] - a[1]).slice(0, n).map(x => x[0]);
 }
 // Streak = days practised in a row. One missed day is a freeze day and is forgiven; two missed days in a row end the streak.
 function streak(){
@@ -951,6 +962,8 @@ function renderGoal(id){
     <div class="gsteps">${steps}</div>`;
 }
 function renderHome(){
+  if (applyCallWords()) widgetSoon();
+  saveBrief();
   $("needKey").hidden = !!S.key; $("setupBtn").hidden = !!S.key;
   $("tapCap").textContent = S.chat ? "Tap to carry on your chat" : "Tap and start talking";
   $("talkSmall").textContent = S.chat ? "Carry on where you left off." : "Free chat. Lena picks an everyday topic.";
@@ -1264,7 +1277,8 @@ HOW TO REPLY
 - SPOKEN MESSAGES: if the learner's latest message is audio, write exactly what they said in learner_heard, word for word, every word in the language it was spoken in (keep English words in English; never translate, fix or tidy it). Then correct that transcript like a typed message. If you can't make it out, set learner_heard to "" and kindly ask them to say it again.
 - English help goes only in square brackets right after the German word it explains, e.g. Machst [machen = to do] du Sport? Only for words the learner probably doesn't know yet. Plain text only: no asterisks or other formatting.
 - The learner speaks through speech-to-text: ignore capitalisation and punctuation, and never correct those.
-- From the word lists under THIS CHAT, use at most ONE word per reply, and only if it fits what you are already talking about. Never change the subject or bend a sentence just to fit a word in. When you bring in a new word, prefer one from GOOD NEXT NEW WORDS and make its meaning clear from context.
+- Never change the subject or bend a sentence just to fit a word from the lists in. When you bring in a new word, prefer one from GOOD NEXT NEW WORDS and make its meaning clear from context.
+- TAUGHT WORDS: when you give the German for an English word the learner used, list it in taught_words (German dictionary form without article, English).
 
 CHECK THE LEARNER'S LATEST MESSAGE
 - Real error (wrong word, grammar, word order, article, verb ending) → correction = {"corrected": fixed sentence, "note": very short English explanation}.
@@ -1277,13 +1291,12 @@ WORD TRACKING (use the exact spelling from the WORDS THE LEARNER KNOWS list; mat
 - learner_new: German words NOT in the list that the learner used correctly in their latest message (dictionary form, max 5, no names of people or places), with their English meaning.
 
 Reply with ONLY JSON, no markdown:
-{"correction": null, "reply_de": "...", "reply_en": "English translation", "new_words": [{"de": "...", "en": "..."}], "glossary": [], "learner_used": [{"w": "list entry", "ok": true}], "learner_new": [{"w": "dictionary form", "en": "meaning"}], "english_words": [], "learned_words": [], "learner_heard": ""}`;
+{"correction": null, "reply_de": "...", "reply_en": "English translation", "new_words": [{"de": "...", "en": "..."}], "glossary": [], "learner_used": [{"w": "list entry", "ok": true}], "learner_new": [{"w": "dictionary form", "en": "meaning"}], "english_words": [], "taught_words": [{"de": "...", "en": "..."}], "learned_words": [], "learner_heard": ""}`;
 // The word lists are refreshed every 8 of the learner's messages (and when the level changes), not on every turn.
 function chatSnapshot(){
   const mine = turns.filter(t => t.role === "user").length;
   const sn = session.snap;
-  if (!sn || mine - sn.at >= 8 || sn.level !== S.level) session.snap = { at: mine, level: S.level, words: allWords().join(", "), focus: focusWords().join(", "),
-    next: nextNewWords().map(b => (b.art ? b.art + " " : "") + b.w + " = " + b.en).join("; "), beginner: beginnerSupport() };
+  if (!sn || mine - sn.at >= 8 || sn.level !== S.level || !sn.brief) session.snap = { at: mine, level: S.level, brief: briefText(true), beginner: beginnerSupport() };
   return session.snap;
 }
 function systemPrompt(){
@@ -1303,10 +1316,9 @@ ${ctx}
 
 LEVEL: ${LEVEL_TEXT[sn.level] || LEVEL_TEXT.A1}${sn.beginner}
 
-WORDS THE LEARNER KNOWS: ${sn.words}
+${BRIEF_RULES}
 
-WORTH REVIEWING (useful words the learner knows but hasn't used lately): ${sn.focus}
-GOOD NEXT NEW WORDS (very common words the learner hasn't learned yet): ${sn.next}`;
+${sn.brief}`;
 }
 function parseJSON(text){
   if (!text) throw new Error("Empty answer");
@@ -1471,6 +1483,7 @@ async function ask(userEl, userText, media){
     (d.new_words || []).forEach(w => w && w.de && newWords.push({ de: String(w.de), en: String(w.en || "") }));
     trackUsage(userEl ? d.learner_used : null);
     if (userEl) learnFromLearner(d.learner_new);
+    if (userEl) learnTaught(d.taught_words);
     if (userEl && session.mode === "story" && session.pre && !session.done) { const next = tellStoryPart({ de: d.reply_de, en: d.reply_en || "", glossary: d.glossary, new_words: d.new_words }); d.reply_de = next.reply_de; d.reply_en = next.reply_en; }
     turns.push({ role: "assistant", content: d.reply_de });
     if (userEl) chatLog.push({ u: userText, c: d.correction || null, en: Array.isArray(d.english_words) ? d.english_words : [] });
@@ -1701,7 +1714,7 @@ function addWords(list){
 }
 function renderWords(){
   renderTime();
-  renderHeat("heatBar2", "heatLegend2"); renderGoal("goalBox2");
+  renderHeat("heatBar2", "heatLegend2"); renderGoal("goalBox2"); renderDuo();
   const groups = { hot: [], warm: [], cool: [], cold: [] };
   allWords().map(w => [w, warmth(w)]).sort((a, b) => b[1] - a[1]).forEach(([w, t]) => groups[level(t)].push(w));
   $("wordList").innerHTML = Object.entries(groups).filter(([, ws]) => ws.length).map(([lv, ws]) =>
@@ -1734,13 +1747,42 @@ async function shrinkImage(file){
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return { mimeType: "image/jpeg", data: c.toDataURL("image/jpeg", 0.85).split(",")[1] }; }
   finally { URL.revokeObjectURL(url); }
 }
+async function readShot(file){
+  const img = await shrinkImage(file);
+  const j = parseJSON(await callLLM('This is a screenshot from a language-learning app (like Duolingo) or a photo of notes. List every German word or short phrase the learner is learning in it, in the order shown from top to bottom. Reply ONLY JSON: {"words": [{"w": "German (nouns without der/die/das)", "en": "English meaning"}]}', [{ role: "user", content: "Here is the picture.", media: img }], null, 3000));
+  return (Array.isArray(j) ? j : j.words || []).filter(x => x && x.w).slice(0, 120);
+}
+function renderDuo(){
+  const d = duo(), f = duoFresh(8).reverse();
+  $("duoSum").innerHTML = d.list.length ? `<b>${d.list.length}</b> Duolingo words${d.unit ? " · " + esc(d.unit) : ""}<br>Newest: <span lang="de">${esc(f.join(", "))}</span>` : "No Duolingo words yet.";
+  if (document.activeElement !== $("duoUnit")) $("duoUnit").value = d.unit || "";
+}
+$("duoUnit").onchange = () => { duo().unit = $("duoUnit").value.trim().slice(0, 80); persist("duo"); saveBrief(); renderDuo(); };
+$("duoAdd").onclick = () => {
+  const n = addDuo(parseWordList($("duoIn").value), $("duoNewest").checked); $("duoIn").value = ""; renderWords();
+  $("duoAdd").textContent = n ? `Added ${n}` : "Already there"; setTimeout(() => $("duoAdd").textContent = "Add Duolingo words", 1800);
+  if (n && S.key) ensureMeanings().then(() => { if (current === "words") renderWords(); });
+};
+$("duoShot").onclick = () => { if (!S.key) { renderSettings(); show("settings", "Settings"); return; } $("duoFile").click(); };
+$("duoFile").onchange = async () => {
+  const files = [...$("duoFile").files]; $("duoFile").value = ""; if (!files.length) return;
+  const ws = [], seen = new Set();
+  try {
+    for (let i = 0; i < files.length; i++) {
+      $("duoOut").innerHTML = `<p class="hint">Reading screenshot ${i + 1} of ${files.length}…</p>`;
+      (await readShot(files[i])).forEach(x => { const k = String(x.w).toLowerCase(); if (!seen.has(k)) { seen.add(k); ws.push(x); } });
+    }
+    if (!ws.length) { $("duoOut").innerHTML = `<p class="hint">I couldn't find German words in those pictures.</p>`; return; }
+    $("duoOut").innerHTML = `<div class="card"><p class="label" style="margin-top:0">Found ${ws.length} word${ws.length === 1 ? "" : "s"}</p><div class="wordwrap">${ws.map((x, i) => `<label class="w"><input type="checkbox" data-i="${i}" checked> <span lang="de">${esc(x.w)}</span> <i style="font-family:var(--f-en);color:var(--muted)">${esc(x.en || "")}</i></label>`).join("")}</div><div class="links"><button class="send" id="duoShotAdd">Add ticked words</button></div></div>`;
+    $("duoShotAdd").onclick = () => { const pick = [...$("duoOut").querySelectorAll("input[type=checkbox]")].filter(c => c.checked).map(c => ws[+c.dataset.i]); const n = addDuo(pick, $("duoNewest").checked);
+      $("duoOut").innerHTML = `<p class="hint">Added ${n} Duolingo word${n === 1 ? "" : "s"}${pick.length - n ? ` (${pick.length - n} were already there)` : ""}. Lena will use your newest ones most.</p>`; renderWords(); };
+  } catch (e) { $("duoOut").innerHTML = `<p class="err">${esc(e.message || "Couldn't read that picture.")}</p>`; }
+};
 $("shotFile").onchange = async () => {
   const f = $("shotFile").files[0]; $("shotFile").value = ""; if (!f) return;
   $("shotOut").innerHTML = `<p class="hint">Reading your screenshot…</p>`;
   try {
-    const img = await shrinkImage(f);
-    const j = parseJSON(await callLLM('This is a screenshot from a language-learning app (like Duolingo) or a photo of notes. List every German word or short phrase the learner is learning in it. Reply ONLY JSON: {"words": [{"w": "German (nouns without der/die/das)", "en": "English meaning"}]}', [{ role: "user", content: "Here is the picture.", media: img }], null, 3000));
-    const ws = (Array.isArray(j) ? j : j.words || []).filter(x => x && x.w).slice(0, 80);
+    const ws = await readShot(f);
     if (!ws.length) { $("shotOut").innerHTML = `<p class="hint">I couldn't find German words in that picture.</p>`; return; }
     $("shotOut").innerHTML = `<div class="card"><p class="label" style="margin-top:0">Found ${ws.length} word${ws.length === 1 ? "" : "s"}</p><div class="wordwrap">${ws.map((x, i) => `<label class="w"><input type="checkbox" data-i="${i}" checked> <span lang="de">${esc(x.w)}</span> <i style="font-family:var(--f-en);color:var(--muted)">${esc(x.en || "")}</i></label>`).join("")}</div><div class="links"><button class="send" id="shotAdd">Add ticked words</button></div></div>`;
     $("shotAdd").onclick = () => { const pick = [...$("shotOut").querySelectorAll("input[type=checkbox]")].filter(c => c.checked).map(c => ws[+c.dataset.i]); const n = addLearned(pick);
@@ -1999,9 +2041,100 @@ function syncWidgetByLink(){
     location.href = "intent://sync?d=" + b + "#Intent;scheme=lena;package=io.github.sauryamishra.lena;end";
   } catch {}
 }
+// Spaced review: after each correct use, the wait before a word is due again grows: 1, 3, 7, 14, 30 days.
+const REVIEW_DAYS = [1, 3, 7, 14, 30];
+function dueBoost(w){
+  const st = (S.stats || {})[String(w).toLowerCase()]; if (!st || !st.t) return 0;
+  const gap = REVIEW_DAYS[Math.min(REVIEW_DAYS.length - 1, st.c || 0)], days = (Date.now() - st.t) / DAY;
+  return days >= gap ? Math.min(30, 10 + 5 * days / gap) : 0;
+}
+// Weak words: useful but cold, more often wrong than right, looked up, due for review, or fresh from Duolingo.
+function weakScore(w){
+  const st = (S.stats || {})[String(w).toLowerCase()] || {};
+  return importance(w) * (1 - warmth(w) / 100) + ((st.x || 0) > (st.c || 0) ? 25 : 0) + Math.min(15, 5 * (st.k || 0)) + dueBoost(w) + sameArea(w) + (duoFreshSet().has(String(w).toLowerCase()) ? 10 : 0);
+}
 function focusWords(n = 8){
-  const scored = allWords().filter(w => (bankOf(w) || {}).tag !== "g").map(w => [w, importance(w) * (1 - warmth(w) / 100) + sameArea(w) + Math.random() * 15]).sort((a, b) => b[1] - a[1]);
+  const scored = allWords().filter(w => (bankOf(w) || {}).tag !== "g").map(w => [w, weakScore(w) + Math.random() * 15]).sort((a, b) => b[1] - a[1]);
   return scored.slice(0, n).map(x => x[0]);
+}
+// Strong words: the warmest ones, which Lena can use freely (and starts a chat with).
+const strongWords = (n = 15) => allWords().map(w => [w, warmth(w)]).filter(x => x[1] >= 40).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+// Known words that belong to this chat's topic.
+const topicWords = (n = 15) => session && session.tag ? allWords().filter(w => (bankOf(w) || {}).tag === session.tag).slice(0, n) : [];
+
+/* ---------- Duolingo: the words learned there, in the order they were learned ---------- */
+function duo(){ if (!S.duo || typeof S.duo !== "object") S.duo = { list: [], unit: "" }; if (!Array.isArray(S.duo.list)) S.duo.list = []; return S.duo; }
+const duoFresh = (n = 20) => duo().list.slice(-n).map(x => x.w);
+const duoFreshSet = () => new Set(duoFresh().map(w => w.toLowerCase()));
+// Adds words in learning order (oldest first; pass newestFirst for lists that show the newest at the top).
+// Words already in the sequence keep their place. Returns how many were new.
+function addDuo(items, newestFirst){
+  const d = duo(), have = new Set(d.list.map(x => x.w.toLowerCase())), now = Date.now();
+  let arr = (Array.isArray(items) ? items : []).map(x => typeof x === "string" ? { w: x } : x)
+    .map(x => ({ w: String(x && x.w || "").trim().replace(/^(der|die|das) /i, ""), en: x && x.en ? String(x.en).trim() : "" })).filter(x => x.w && x.w.length <= 40);
+  if (newestFirst) arr = arr.reverse();
+  const fresh = [];
+  arr.forEach(x => { const k = x.w.toLowerCase(); if (have.has(k)) return; have.add(k); d.list.push({ w: x.w, at: now }); fresh.push(x); });
+  if (fresh.length) { addLearned(fresh); persist("duo"); saveBrief(); }
+  return fresh.length;
+}
+// Pasted lists: "Apfel, Banane" on one line, or one word per line with an optional meaning ("Apfel - apple", CSV "Apfel,apple", tab).
+function parseWordList(text){
+  const lines = String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean), one = lines.length <= 1, out = [];
+  for (const l of one ? String(lines[0] || "").split(/[,;]+/) : lines) {
+    const parts = l.split(one ? /\s*(?:=|—|–| - |:)\s*/ : /\s*(?:\t|=|—|–| - |;|,|:)\s*/).map(x => x.replace(/^"|"$/g, "").trim());
+    const w = parts[0]; if (!w || /^(word|wort|german|deutsch|lexeme|term)s?$/i.test(w)) continue;
+    out.push({ w, en: parts.slice(1).find(Boolean) || "" });
+  }
+  return out;
+}
+
+/* ---------- the word brief: what Lena knows about your words, shared by the chat and the video call ---------- */
+const BRIEF_RULES = `WORD CHOICE
+- About 95% of your words should be ones the learner knows (WORDS THE LEARNER KNOWS, plus the most basic words like ich, und, ja). If they seem lost, use even more known words.
+- Prefer FRESH FROM DUOLINGO words: the learner just learned them and should meet them in real conversation. Use one or two per reply when they fit.
+- WEAK WORDS: about every second reply, ask a question whose natural answer uses one WEAK WORD (never say it is practice). When the learner uses it, praise briefly.
+- Start the conversation with STRONG WORDS so the learner warms up, bring in weak words in the middle, and end on something easy to answer.
+- ENGLISH WORDS: when the learner uses an English word because they don't know the German, give the German naturally in your reply (e.g. "Ah, müde, du bist müde?") and keep using it later.`;
+function briefText(withTopic){
+  const d = duo(), fresh = duoFresh(), topic = withTopic ? topicWords() : [];
+  const lines = [`WORDS THE LEARNER KNOWS: ${allWords().join(", ")}`];
+  if (d.list.length) lines.push(`DUOLINGO: the learner also learns on Duolingo (${d.list.length} words so far${d.unit ? "; now at " + d.unit : ""}).`, `FRESH FROM DUOLINGO (newest first): ${fresh.slice().reverse().join(", ")}`);
+  const strong = strongWords(); if (strong.length) lines.push(`STRONG WORDS (known well): ${strong.join(", ")}`);
+  lines.push(`WEAK WORDS (worth practising: cold, often wrong or due for review): ${focusWords().join(", ")}`);
+  if (topic.length) lines.push(`TOPIC WORDS (known words for this chat): ${topic.join(", ")}`);
+  lines.push(`GOOD NEXT NEW WORDS (very common words the learner hasn't learned yet): ${nextNewWords().map(b => (b.art ? b.art + " " : "") + b.w + " = " + b.en).join("; ")}`);
+  return lines.join("\n");
+}
+// The video call (labs page) reads this from the phone's storage.
+function saveBrief(){ try { store.set("brief", { at: Date.now(), level: S.level, words: allWords().length, duo: duo().list.length, rules: BRIEF_RULES, text: briefText(false) }); } catch {} }
+// Words the learner said in a video call wait in the phone's storage until the app is opened again.
+function applyCallWords(){
+  const q = store.get("callWords", null); if (!Array.isArray(q) || !q.length) return 0;
+  store.set("callWords", []);
+  let n = 0;
+  q.forEach(item => {
+    const wrong = new Set((item.wrong || []).map(w => String(w).toLowerCase())), used = new Set();
+    for (const tok of String(item.text || "").match(/[A-Za-zÄÖÜäöüß]+/g) || []) {
+      const w = [tok, ...lemmaCandidates(tok.toLowerCase())].map(entryFor).find(Boolean) || (IRREG.has(tok.toLowerCase()) ? entryFor(IRREG.get(tok.toLowerCase())) : null);
+      if (!w || used.has(w)) continue; used.add(w); bump(w, "s"); bump(w, wrong.has(w.toLowerCase()) ? "x" : "c"); n++;
+    }
+    (item.wrong || []).forEach(x => { const w = entryFor(x); if (w && !used.has(w)) { bump(w, "s"); bump(w, "x"); n++; } });
+    learnTaught(item.taught, true);
+    noteInterest([...used]);
+  });
+  persist("stats");
+  return n;
+}
+// German words Lena gave for English words the learner used: saved as new, weak words so they come back.
+function learnTaught(list, quiet){
+  const items = (Array.isArray(list) ? list : []).map(x => ({ w: String(x && (x.de || x.w) || "").trim().replace(/^(der|die|das) /i, ""), en: String(x && x.en || "").trim() })).filter(x => x.w && x.w.length <= 40 && !/\s.*\s/.test(x.w));
+  if (!items.length) return 0;
+  const n = addWords(items.map(x => x.w));
+  items.forEach(x => { if (x.en && !enOf(x.w)) S.en[x.w] = x.en; bump(x.w, "l"); bump(x.w, "k"); });
+  persist("en"); persist("stats");
+  if (n && !quiet) toast(`Saved ${items.map(x => x.w).join(", ")} to your words`);
+  return n;
 }
 // Only the learner's own words count (said or typed): this feeds competency and weak-word tracking.
 function trackUsage(learner){

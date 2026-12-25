@@ -77,6 +77,7 @@
     <label for="key">Gemini API key</label>
     <input id="key" type="password" autocomplete="off" placeholder="Uses Lena's key on this phone if found">
     <div class="note" id="keyNote"></div>
+    <div class="note" id="briefNote"></div>
     <div class="row">
       <div><label for="model">Model</label>
         <select id="model">
@@ -153,6 +154,13 @@ Ask one simple follow-up question each turn so the conversation keeps going. Lea
 Start the call by greeting the learner briefly, as if you just picked up a video call on the train.`;
 
 // ---------- settings ----------
+// Lena's word brief (your words, fresh Duolingo words, weak and strong words), saved by the app on this phone.
+function lenaBrief(){ try { const b = JSON.parse(localStorage.getItem("lena:brief") || "null"); return b && b.text ? b : null; } catch { return null; } }
+const BRIEF = lenaBrief();
+setTimeout(() => { const el = $("briefNote"); if (!el) return;
+  el.textContent = BRIEF ? `Lena uses your word list: ${BRIEF.words} words${BRIEF.duo ? `, ${BRIEF.duo} from Duolingo` : ""} (from the app, ${new Date(BRIEF.at).toLocaleDateString()}). The words you say go back to the app.` : "Open the Lena app once on this phone so Lena knows your words."; });
+// Your words from a call wait here; the app counts them (and saves taught words) next time it opens.
+function queueCallWords(item){ try { const q = JSON.parse(localStorage.getItem("lena:callWords") || "[]"); q.push(Object.assign({ at: Date.now() }, item)); localStorage.setItem("lena:callWords", JSON.stringify(q.slice(-300))); } catch {} }
 function lenaKey(){ try { const v = localStorage.getItem("lena:key"); return v ? JSON.parse(v) : ""; } catch { return ""; } }
 const saved = JSON.parse(localStorage.getItem("voicetest:cfg") || "{}");
 $("key").value = saved.key || "";
@@ -303,14 +311,18 @@ function setupMsg(){
   const setup = {
     model: "models/" + $("model").value,
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } }, languageCode: "de-DE" } },
-    systemInstruction: { parts: [{ text: $("sys").value + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said. Never mention the tool." : "") }] },
+    systemInstruction: { parts: [{ text: $("sys").value + (BRIEF ? "\n\n" + BRIEF.rules + "\n\n" + BRIEF.text : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said" + (BRIEF ? ", the listed words they used wrongly (wrong), and the German words you are about to give them for English words they used (taught)" : "") + ". Never mention the tool." : "") }] },
     inputAudioTranscription: {}, outputAudioTranscription: {},
     contextWindowCompression: { slidingWindow: {} },
     sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
   };
   if (tap) setup.realtimeInputConfig = { automaticActivityDetection: { disabled: true } };
   else setup.realtimeInputConfig = { automaticActivityDetection: { silenceDurationMs: 1200 } };
-  if ($("moodTool").checked) setup.tools = [{ functionDeclarations: [{ name: "set_mood", description: "Set Lena's facial expression for this reply.", parameters: { type: "OBJECT", properties: { mood: { type: "STRING", enum: MOODS } }, required: ["mood"] } }] }];
+  const props = { mood: { type: "STRING", enum: MOODS } };
+  if (BRIEF) Object.assign(props, {
+    wrong: { type: "ARRAY", items: { type: "STRING" }, description: "Words from WORDS THE LEARNER KNOWS that the learner used wrongly in their last message (dictionary form). Usually empty." },
+    taught: { type: "ARRAY", items: { type: "OBJECT", properties: { de: { type: "STRING" }, en: { type: "STRING" } } }, description: "German words (dictionary form, no article) you give in this reply for English words the learner used. Usually empty." } });
+  if ($("moodTool").checked) setup.tools = [{ functionDeclarations: [{ name: "set_mood", description: "Set Lena's facial expression for this reply" + (BRIEF ? " and report the learner's words" : "") + ".", parameters: { type: "OBJECT", properties: props, required: ["mood"] } }] }];
   return { setup };
 }
 async function startCall(){
@@ -367,7 +379,7 @@ function onServerContent(c){
   }
   if (c.turnComplete) {
     log("turn complete");
-    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) LabWords.count(turn.youText, "n"); }
+    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) { LabWords.count(turn.youText, "n"); queueCallWords({ text: turn.youText, wrong: turn.wrong || [], taught: turn.taught || [] }); } }
     turn = null; newTurnText = true; lenaTurnHasMood = false;
     if (!playing.length && state !== "listening") setState("waiting");
   }
@@ -375,7 +387,10 @@ function onServerContent(c){
 function onToolCall(tc){
   const responses = [];
   for (const f of tc.functionCalls || []) {
-    if (f.name === "set_mood") { const mood = f.args && f.args.mood; $("mood").textContent = mood ? "mood: " + mood : ""; Lena.mood(mood); lenaTurnHasMood = true; log("mood →", mood); }
+    if (f.name === "set_mood") { const a = f.args || {}, mood = a.mood; $("mood").textContent = mood ? "mood: " + mood : ""; Lena.mood(mood); lenaTurnHasMood = true; log("mood →", mood);
+      const wrong = Array.isArray(a.wrong) ? a.wrong.map(String) : [], taught = Array.isArray(a.taught) ? a.taught.filter(x => x && x.de) : [];
+      if (wrong.length) log("wrong →", wrong.join(", ")); if (taught.length) log("taught →", taught.map(x => x.de + " = " + (x.en || "")).join(", "));
+      if (turn) { turn.wrong = (turn.wrong || []).concat(wrong); turn.taught = (turn.taught || []).concat(taught); } else if (wrong.length || taught.length) queueCallWords({ text: "", wrong, taught }); }
     responses.push({ id: f.id, name: f.name, response: { result: "ok" } });
   }
   if (responses.length) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
