@@ -950,6 +950,23 @@ const tests = {
     check('T61j', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
     await ctx.close();
   },
+  async T62_call_in_app(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true, level: 'A2' } });
+    await p.waitForTimeout(300);
+    check('T62a', 'Advanced home has a Videoanruf button that opens the call', await p.isVisible('#callBtn') && (await p.getAttribute('#callBtn', 'href')) === 'labs/voice-test.html');
+    const before = await p.evaluate(() => [JSON.parse(localStorage['lena:sessions']), JSON.parse(localStorage['lena:days'] || '[]').length, JSON.parse(localStorage['lena:time'] || '{"total":0}').total]);
+    await p.evaluate(() => localStorage.setItem('lena:callWords', JSON.stringify([{ text: 'Ich trinke Tee', fixes: [{ you: 'Ich habe gegangen', better: 'Ich bin gegangen.', why: 'gehen takes sein' }] }, { call: { sec: 300, turns: 4 }, at: Date.now() }])));
+    await p.reload(); await p.waitForTimeout(900);
+    const after = await p.evaluate(() => [JSON.parse(localStorage['lena:sessions']), JSON.parse(localStorage['lena:days']), JSON.parse(localStorage['lena:time']).total, JSON.parse(localStorage['lena:mistakes'])[0]]);
+    const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    check('T62b', 'A call counts as a chat, a practice day and time with Lena', after[0] === before[0] + 1 && after[1].includes(day) && after[2] >= before[2] + 300, JSON.stringify([before, after.slice(0, 3)]));
+    check('T62c', 'Mistakes Lena noticed in the call join your mistakes list', after[3] && after[3].better === 'Ich bin gegangen.');
+    await p.evaluate(() => { localStorage.setItem('lena:adv', 'false'); }); await p.reload(); await p.waitForTimeout(700);
+    check('T62d', 'The simple home has a video call link too', await p.isVisible('#callBtn1'));
+    check('T62e', 'No sideways scrolling on the simple home', await overflow(p) <= 0);
+    check('T62f', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
+    await ctx.close();
+  },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
       const { p, ctx } = await setup(b, { state: { ...USER, theme: scheme }, scheme, w, h: w === 360 ? 740 : 915 });

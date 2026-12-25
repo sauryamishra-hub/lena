@@ -166,12 +166,14 @@ const saved = JSON.parse(localStorage.getItem("voicetest:cfg") || "{}");
 $("key").value = saved.key || "";
 $("keyNote").textContent = !saved.key && lenaKey() ? "Found Lena's key on this phone; it will be used." : "";
 for (const k of ["model", "voice", "level", "turns"]) if (saved[k]) $(k).value = saved[k];
+// Level follows the app's level unless it was changed here by hand.
+if (BRIEF && !saved.levelManual) $("level").value = BRIEF.words < 60 ? "preA1" : ({ "A1": "A1", "A1+": "A1", "A2": "A2", "B1": "B1" })[BRIEF.level] || "A1";
 $("moodTool").checked = saved.moodTool !== false;
 // A saved prompt is kept only if it was edited by hand; default prompts are rebuilt so level changes and updates apply.
 const isDefaultSys = s => !s || /^You are Lena, a German conversation partner in a video call/.test(s);
 $("sys").value = isDefaultSys(saved.sys) ? DEFAULT_SYS($("level").value) : saved.sys;
-$("level").onchange = () => { $("sys").value = DEFAULT_SYS($("level").value); };
-function saveCfg(){ Object.assign(saved, { key: $("key").value.trim(), model: $("model").value, voice: $("voice").value, level: $("level").value, turns: $("turns").value, moodTool: $("moodTool").checked, sys: $("sys").value === DEFAULT_SYS($("level").value) ? "" : $("sys").value }); localStorage.setItem("voicetest:cfg", JSON.stringify(saved)); }
+$("level").onchange = () => { saved.levelManual = true; $("sys").value = DEFAULT_SYS($("level").value); };
+function saveCfg(){ Object.assign(saved, { levelManual: !!saved.levelManual, key: $("key").value.trim(), model: $("model").value, voice: $("voice").value, level: $("level").value, turns: $("turns").value, moodTool: $("moodTool").checked, sys: $("sys").value === DEFAULT_SYS($("level").value) ? "" : $("sys").value }); localStorage.setItem("voicetest:cfg", JSON.stringify(saved)); }
 if (!(saved.key || lenaKey())) { $("setupBox").open = true; setTimeout(() => openPanel(true)); }
 const showCapsBox = () => $("caps").classList.toggle("none", !youLine && !lenaLine);
 
@@ -311,7 +313,7 @@ function setupMsg(){
   const setup = {
     model: "models/" + $("model").value,
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } }, languageCode: "de-DE" } },
-    systemInstruction: { parts: [{ text: $("sys").value + (BRIEF ? "\n\n" + BRIEF.rules + "\n\n" + BRIEF.text : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said" + (BRIEF ? ", the listed words they used wrongly (wrong), and the German words you are about to give them for English words they used (taught)" : "") + ". Never mention the tool." : "") }] },
+    systemInstruction: { parts: [{ text: $("sys").value + (BRIEF ? "\n\n" + BRIEF.rules + "\n\n" + BRIEF.text : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said" + (BRIEF ? ", any real mistake in their last message (fix), the listed words they used wrongly (wrong), and the German words you are about to give them for English words they used (taught)" : "") + ". Never mention the tool." : "") }] },
     inputAudioTranscription: {}, outputAudioTranscription: {},
     contextWindowCompression: { slidingWindow: {} },
     sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
@@ -321,6 +323,7 @@ function setupMsg(){
   const props = { mood: { type: "STRING", enum: MOODS } };
   if (BRIEF) Object.assign(props, {
     wrong: { type: "ARRAY", items: { type: "STRING" }, description: "Words from WORDS THE LEARNER KNOWS that the learner used wrongly in their last message (dictionary form). Usually empty." },
+    fix: { type: "OBJECT", properties: { you: { type: "STRING" }, better: { type: "STRING" }, why: { type: "STRING" } }, description: "Only if the learner's last message had a real German mistake: what they said, the corrected sentence, and a very short English reason. Otherwise leave it out." },
     taught: { type: "ARRAY", items: { type: "OBJECT", properties: { de: { type: "STRING" }, en: { type: "STRING" } } }, description: "German words (dictionary form, no article) you give in this reply for English words the learner used. Usually empty." } });
   if ($("moodTool").checked) setup.tools = [{ functionDeclarations: [{ name: "set_mood", description: "Set Lena's facial expression for this reply" + (BRIEF ? " and report the learner's words" : "") + ".", parameters: { type: "OBJECT", properties: props, required: ["mood"] } }] }];
   return { setup };
@@ -379,7 +382,7 @@ function onServerContent(c){
   }
   if (c.turnComplete) {
     log("turn complete");
-    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) { LabWords.count(turn.youText, "n"); queueCallWords({ text: turn.youText, wrong: turn.wrong || [], taught: turn.taught || [] }); } }
+    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) { LabWords.count(turn.youText, "n"); queueCallWords({ text: turn.youText, wrong: turn.wrong || [], taught: turn.taught || [], fixes: turn.fix ? [{ you: turn.fix.you || turn.youText, better: turn.fix.better, why: turn.fix.why }] : [] }); callTurns++; } }
     turn = null; newTurnText = true; lenaTurnHasMood = false;
     if (!playing.length && state !== "listening") setState("waiting");
   }
@@ -390,7 +393,8 @@ function onToolCall(tc){
     if (f.name === "set_mood") { const a = f.args || {}, mood = a.mood; $("mood").textContent = mood ? "mood: " + mood : ""; Lena.mood(mood); lenaTurnHasMood = true; log("mood →", mood);
       const wrong = Array.isArray(a.wrong) ? a.wrong.map(String) : [], taught = Array.isArray(a.taught) ? a.taught.filter(x => x && x.de) : [];
       if (wrong.length) log("wrong →", wrong.join(", ")); if (taught.length) log("taught →", taught.map(x => x.de + " = " + (x.en || "")).join(", "));
-      if (turn) { turn.wrong = (turn.wrong || []).concat(wrong); turn.taught = (turn.taught || []).concat(taught); } else if (wrong.length || taught.length) queueCallWords({ text: "", wrong, taught }); }
+      const fix = a.fix && a.fix.better ? { you: String(a.fix.you || ""), better: String(a.fix.better), why: String(a.fix.why || "") } : null; if (fix) log("fix →", fix.better);
+      if (turn) { if (fix) turn.fix = fix; turn.wrong = (turn.wrong || []).concat(wrong); turn.taught = (turn.taught || []).concat(taught); } else if (wrong.length || taught.length) queueCallWords({ text: "", wrong, taught }); }
     responses.push({ id: f.id, name: f.name, response: { result: "ok" } });
   }
   if (responses.length) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
@@ -428,7 +432,12 @@ function typeLine(t){
   stopPlayback(); youLine = t; showCaps(); turn = { sentAt: performance.now(), youText: t };
   ws.send(JSON.stringify({ realtimeInput: { text: t } })); setState("thinking");
 }
+// Each call counts as practice in the app (a chat, today's streak, time with Lena).
+let callTurns = 0;
+function recordCall(){ if (!callStart) return; const sec = Math.round((Date.now() - callStart) / 1000); if (sec >= 5 || callTurns) queueCallWords({ call: { sec, turns: callTurns } }); callStart = 0; callTurns = 0; }
+addEventListener("pagehide", recordCall);
 function endCall(fromClose){
+  recordCall();
   if (ws && !fromClose) { try { ws.close(1000); } catch {} }
   ws = null; stopMic(); stopPlayback(); callStart = 0; resumeHandle = null;
   $("mic").disabled = true; $("say").disabled = true; $("typeRow").classList.remove("open"); $("call").textContent = "Call Lena"; $("call").classList.remove("end");
