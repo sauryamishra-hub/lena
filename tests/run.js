@@ -904,6 +904,41 @@ const tests = {
     check('T60e', 'Friends (not admin) do not see Labs', !(await r.p.isVisible('#labsBox')));
     await r.ctx.close();
   },
+  async T61_duolingo_words(b){
+    const { p, ctx, log } = await setup(b, { state: { ...USER, adv: true } });
+    await p.click('#learnBtn'); await p.waitForTimeout(400);
+    // Duolingo's Words list shows the newest first: pasting it keeps the learning order oldest → newest
+    await p.fill('#duoIn', 'Brot - bread\nder Käse, cheese\nWasser\tw ater'); await p.click('#duoAdd'); await p.waitForTimeout(300);
+    let duo = await p.evaluate(() => JSON.parse(localStorage['lena:duo']));
+    check('T61a', 'Pasted Duolingo words are kept in learning order (newest-first list reversed, articles dropped)', duo.list.map(x => x.w).join(',') === 'Wasser,Käse,Brot', JSON.stringify(duo.list.map(x => x.w)));
+    await p.fill('#duoIn', 'Milch\nBrot'); await p.click('#duoAdd'); await p.waitForTimeout(300);
+    duo = await p.evaluate(() => JSON.parse(localStorage['lena:duo']));
+    const added = await p.evaluate(() => JSON.parse(localStorage['lena:added'] || '[]'));
+    check('T61b', 'A later import adds only new words, at the end; words join My words with their meaning', duo.list.map(x => x.w).join(',') === 'Wasser,Käse,Brot,Milch' && ['Brot', 'Käse', 'Milch'].every(w => added.includes(w)));
+    await p.fill('#duoUnit', 'Section 2, Unit 5: Family'); await p.dispatchEvent('#duoUnit', 'change'); await p.waitForTimeout(200);
+    check('T61c', 'The Words screen shows the Duolingo count, unit and newest words', /4 Duolingo words/.test(await p.textContent('#duoSum')) && /Unit 5/.test(await p.textContent('#duoSum')) && /Milch, Brot/.test(await p.textContent('#duoSum')));
+    await p.setInputFiles('#duoFile', [__dirname + '/.build/app/icon-192.png', __dirname + '/.build/app/icon-192.png']); await p.waitForTimeout(1200);
+    check('T61d', 'Several Duolingo screenshots are read into one tick-list (duplicates once)', (await p.locator('#duoOut input[type=checkbox]').count()) === 3);
+    await p.click('#duoShotAdd'); await p.waitForTimeout(200);
+    duo = await p.evaluate(() => JSON.parse(localStorage['lena:duo']));
+    check('T61e', 'Screenshot words join the Duolingo sequence', duo.list.length === 7);
+    // The chat gets the word brief
+    await p.click('#backBtn'); await p.waitForTimeout(300); await p.click('#talkBtn'); await p.waitForTimeout(400);
+    await p.fill('#input', 'Ich bin tired'); await p.click('#sendBtn'); await p.waitForTimeout(600);
+    const sys = log.calls.at(-1).systemInstruction.parts[0].text;
+    check('T61f', 'Lena\'s chat instructions have the word rules, Duolingo unit, fresh Duolingo words (newest first), weak words and next words', ['WORD CHOICE', 'FRESH FROM DUOLINGO', 'WEAK WORDS', 'GOOD NEXT NEW WORDS', 'Unit 5', 'taught_words'].every(k => sys.includes(k)) && /FRESH FROM DUOLINGO \(newest first\): [^\n]*Milch, Brot, Käse, Wasser/.test(sys));
+    const st = await p.evaluate(() => [JSON.parse(localStorage['lena:added']).includes('müde'), JSON.parse(localStorage['lena:stats'])['müde']]);
+    check('T61g', 'A German word Lena gives for your English word is saved as a new, weak word', st[0] && st[1] && st[1].c === 0 && st[1].k >= 1 && /müde/.test(await p.textContent('#toast')));
+    // The call reads the brief; words said in a call are counted when the app opens again
+    const brief = await p.evaluate(() => JSON.parse(localStorage['lena:brief']));
+    check('T61h', 'The app saves the word brief for the video call', brief.duo === 7 && /FRESH FROM DUOLINGO/.test(brief.text) && /WORD CHOICE/.test(brief.rules));
+    await p.evaluate(() => localStorage.setItem('lena:callWords', JSON.stringify([{ text: 'Ich trinke Milch und esse Brot', wrong: ['Brot'], taught: [{ de: 'Löffel', en: 'spoon' }] }])));
+    await p.reload(); await p.waitForTimeout(900);
+    const after = await p.evaluate(() => [JSON.parse(localStorage['lena:stats']), JSON.parse(localStorage['lena:callWords']), JSON.parse(localStorage['lena:added'])]);
+    check('T61i', 'Words from a call count for you (right and wrong), taught words are saved, the queue is emptied', after[0].milch.s === 1 && after[0].milch.c === 1 && after[0].brot.x === 1 && after[0].trinken && after[0].trinken.s >= 1 && after[2].includes('Löffel') && after[1].length === 0, JSON.stringify([after[0].milch, after[0].brot, after[0].trinken]));
+    check('T61j', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
+    await ctx.close();
+  },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
       const { p, ctx } = await setup(b, { state: { ...USER, theme: scheme }, scheme, w, h: w === 360 ? 740 : 915 });

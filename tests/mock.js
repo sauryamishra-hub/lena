@@ -27,7 +27,7 @@ function geminiReply(body){
       reply_de: 'Hallo! Trinkst du gern Kaffee [coffee = Kaffee]?', reply_en: 'Hello! Do you like drinking coffee?',
       new_words: [{ de: 'der Apfel', en: 'apple' }],
       glossary: [{ w: 'Hallo', en: 'hello', base: 'hallo' }, { w: 'Trinkst', en: 'drink', base: 'trinken' }, { w: 'du', en: 'you', base: 'du' }, { w: 'gern', en: 'gladly', base: 'gern' }, { w: 'Kaffee', en: 'coffee', base: 'der Kaffee' }],
-      learner_used: wrong ? [{ w: 'ich', ok: false }] : [{ w: 'ich', ok: true }, { w: 'Tee', ok: true }], lena_used: ['Kaffee', 'du'], learner_new: /gelernt/i.test(last) ? [] : [{ w: 'Banane', en: 'banana' }], learned_words: learned, english_words: [] };
+      learner_used: wrong ? [{ w: 'ich', ok: false }] : [{ w: 'ich', ok: true }, { w: 'Tee', ok: true }], lena_used: ['Kaffee', 'du'], learner_new: /gelernt/i.test(last) ? [] : [{ w: 'Banane', en: 'banana' }], learned_words: learned, english_words: /tired/i.test(last) ? ['tired'] : [], taught_words: /tired/i.test(last) ? [{ de: 'müde', en: 'tired' }] : [] };
   }
   return { candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] };
 }
