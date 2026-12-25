@@ -195,7 +195,9 @@ function judgePace(text, talkSec, waitSec){
 const TOPIC = new URLSearchParams(location.search).get("topic") || "";
 // Your words from a call wait here; the app counts them (and saves taught words) next time it opens.
 function queueCallWords(item){ try { const q = JSON.parse(localStorage.getItem("lena:callWords") || "[]"); q.push(Object.assign({ at: Date.now() }, item)); localStorage.setItem("lena:callWords", JSON.stringify(q.slice(-300))); } catch {} }
-function lenaKey(){ try { const v = localStorage.getItem("lena:key"); return v ? JSON.parse(v) : ""; } catch { return ""; } }
+// Lena's key, but never a Claude key: this page talks to Google.
+const isClaudeKey = k => /^sk-ant-/.test(k);
+function lenaKey(){ try { const v = JSON.parse(localStorage.getItem("lena:key") || '""'); return !v || isClaudeKey(v) || JSON.parse(localStorage.getItem("lena:provider") || '""') === "claude" ? "" : v; } catch { return ""; } }
 const saved = JSON.parse(localStorage.getItem("voicetest:cfg") || "{}");
 $("key").value = saved.key || "";
 $("keyNote").textContent = !saved.key && lenaKey() ? "Found Lena's key on this phone; it will be used." : "";
@@ -369,7 +371,7 @@ function setupMsg(){
 async function startCall(){
   pace = { preA1: 1, A1: 1, A2: 2, B1: 3 }[$("level").value] || 2; fastRun = slowRun = 0;
   saveCfg();
-  const key = saved.key || lenaKey();
+  const key = isClaudeKey(saved.key || "") ? "" : saved.key || lenaKey();
   if (!key) { openPanel(true); $("setupBox").open = true; $("key").focus(); return alert("Add a Gemini API key first."); }
   ensureAudio(); await ac.resume();
   try { await startMic(); } catch (e) { S.errors.push("mic: " + e.message); renderStats(); return alert("Microphone not available: " + e.message); }

@@ -757,7 +757,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.14";
+const VERSION = "2.7.15";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -803,11 +803,95 @@ let widgetTokens = [], cloudTimer = null;   // widget codes (see widgetCloudNow)
 let achT = null, achReady = false;
 // Everything that matters is saved to the account (Firestore), so uninstalling or changing phones loses nothing.
 const persist = k => { store.set(k, S[k]); if (WIDGET_KEYS.includes(k)) widgetSoon(); if (["stats","days","sessions","added","counts"].includes(k)) achSoon(); if (SYNCED.includes(k)) { store.set("updatedAt", Date.now()); if (userRef) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1200); } } };
-function syncNow(){
-  if (!userRef) return; const d = {}; SYNCED.forEach(k => d[k] = S[k] === undefined ? null : S[k]);
-  d.updatedAt = store.get("updatedAt", Date.now());
-  userRef.set(JSON.parse(JSON.stringify(d)), { merge: true }).then(() => store.set("lastSync", Date.now())).catch(() => {});
+/* ---------- saving to the account: several devices, nothing lost ---------- */
+// Each device remembers the last state it shared with the account (syncBase). Saving reads the account first and combines
+// three versions: that shared state, this device and the account. So a device that was left open adds only what it did
+// itself, and picks up what the others did, instead of writing its old copy over theirs.
+const syClone = x => x === undefined ? null : JSON.parse(JSON.stringify(x));
+const syStable = x => Array.isArray(x) ? "[" + x.map(syStable).join() + "]" : x && typeof x === "object" ? "{" + Object.keys(x).sort().map(k => JSON.stringify(k) + ":" + syStable(x[k])).join() + "}" : JSON.stringify(x ?? null);
+const sySame = (a, b) => syStable(a) === syStable(b);
+const syState = () => { const d = {}; SYNCED.forEach(k => d[k] = syClone(S[k])); return d; };
+let syncBase = store.get("syncBase", null);   // { uid, d }
+function setBase(uid, d){ syncBase = { uid, d: syClone(d) }; try { localStorage.setItem("lena:syncBase", JSON.stringify(syncBase)); } catch { try { localStorage.removeItem("lena:syncBase"); } catch {} } }
+const baseFor = uid => syncBase && syncBase.uid === uid ? syncBase.d : null;
+// If Lena was closed before the account's "saved" answer arrived, the account's list of recent saves shows whether it got there.
+function settlePend(uid, d){
+  const p = store.get("syncPend", null); if (!p || p.uid !== uid) return;
+  if (d && Array.isArray(d.syncIds) && d.syncIds.includes(p.id)) { setBase(uid, p.d); store.set("syncPend", null); }
 }
+// b = last shared state (null if unknown), l = this device, s = the account.
+function mergeState(b, l, s, localNewer){
+  const has = !!b, B = b || {}, obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {}, arr = x => Array.isArray(x) ? x : [], low = w => String(w).toLowerCase();
+  // Counters only ever go up: the account's number plus what this device added. Without a shared state: the larger one.
+  const num = (b0, l0, s0) => { const bn = +b0 || 0, ln = +l0 || 0, sn = +s0 || 0; return Math.round((has ? Math.max(sn, bn) + Math.max(0, ln - bn) : Math.max(ln, sn)) * 1000) / 1000; };
+  const nums = (b0, l0, s0) => { const o = {}; new Set([...Object.keys(obj(s0)), ...Object.keys(obj(l0))]).forEach(k => o[k] = num(obj(b0)[k], obj(l0)[k], obj(s0)[k])); return o; };
+  // Single values: whoever changed it since the shared state wins; if both did, this device.
+  const pickOf = (b0, l0, s0) => s0 === undefined || sySame(l0, s0) ? l0 : has ? (sySame(l0, b0) ? s0 : l0) : localNewer ? l0 : s0;
+  const union = (a, c, key = low) => { const seen = new Set(), out = []; [...arr(a), ...arr(c)].forEach(x => { const k = key(x); if (!seen.has(k)) { seen.add(k); out.push(x); } }); return out; };
+  const m = {}; SYNCED.forEach(k => m[k] = pickOf(B[k], l[k], s[k]));
+  ["onboarded", "seeded", "achInit", "prefsV2"].forEach(k => m[k] = !!(l[k] || s[k]));
+  // The key and the AI it belongs to travel together.
+  const ai = x => ({ key: x.key || "", provider: x.provider || "gemini" });
+  const kp = !has && !s.key ? ai(l) : !has && !l.key ? ai(s) : pickOf(ai(B), ai(l), s.key === undefined ? undefined : ai(s)); m.key = kp.key; m.provider = kp.provider;
+  m.sessions = num(B.sessions, l.sessions, s.sessions);
+  m.interests = nums(B.interests, l.interests, s.interests);
+  m.days = union(s.days, l.days).sort().slice(-91);
+  m.time = { total: num(obj(B.time).total, obj(l.time).total, obj(s.time).total), days: nums(obj(B.time).days, obj(l.time).days, obj(s.time).days) };
+  Object.keys(m.time.days).sort().slice(0, -400).forEach(k => delete m.time.days[k]);
+  m.counts = nums(B.counts, { ...obj(l.counts), newsDays: 0 }, { ...obj(s.counts), newsDays: 0 });
+  m.counts.newsDays = union(obj(s.counts).newsDays, obj(l.counts).newsDays).sort().slice(-60);
+  m.stats = {}; new Set([...Object.keys(obj(s.stats)), ...Object.keys(obj(l.stats))]).forEach(w => { const x = obj(l.stats)[w], y = obj(s.stats)[w]; m.stats[w] = { ...nums(obj(B.stats)[w], x, y), t: Math.max(+obj(x).t || 0, +obj(y).t || 0) }; });
+  m.en = { ...obj(s.en) }; Object.entries(obj(l.en)).forEach(([w, en]) => { if (!(w in m.en) || (has ? en !== obj(B.en)[w] : localNewer)) m.en[w] = en; });
+  m.mistakes = union(arr(l.mistakes).filter(x => !arr(s.mistakes).some(y => sySame(x, y))), s.mistakes, syStable).sort((x, y) => String(y.at || "").localeCompare(String(x.at || ""))).slice(0, 200);
+  // Nothing earned is ever lost: the earliest date counts.
+  m.ach = {}; new Set([...Object.keys(obj(s.ach)), ...Object.keys(obj(l.ach))]).forEach(id => { const x = obj(l.ach)[id], y = obj(s.ach)[id]; m.ach[id] = !x ? y : !y ? x : { ...pickOf(obj(B.ach)[id], x, y), at: Math.min(x.at || Infinity, y.at || Infinity) }; });
+  if (l.chat && s.chat && !(has && (sySame(l.chat, B.chat) || sySame(s.chat, B.chat)))) m.chat = (l.chat.at || 0) >= (s.chat.at || 0) ? l.chat : s.chat;
+  // Duolingo: the position set last wins. Words it took off the list again go, unless they were practised or added by hand.
+  const ld = obj(l.duo), sd = obj(s.duo), lt = ld.setAt || 0, st = sd.setAt || 0;
+  const win = lt > st ? ld : st > lt ? sd : obj(pickOf(B.duo, l.duo, s.duo)), lose = win === ld ? sd : ld, winWords = new Set(arr((win === ld ? l : s).added).map(low));
+  m.added = union(s.added, l.added);
+  if (lt !== st) { const gone = new Set([...arr(obj(B.duo).auto), ...arr(lose.auto)].map(low).filter(w => !winWords.has(w) && !(obj(m.stats[w]).s > 0))); m.added = m.added.filter(w => !gone.has(low(w))); }
+  m.duo = { ...lose, ...win, starts: { ...obj(lose.starts), ...obj(win.starts) }, auto: lt !== st ? arr(win.auto) : union(sd.auto, ld.auto), list: union(sd.list, ld.list, x => low(x.w)).sort((x, y) => (x.at || 0) - (y.at || 0)) };
+  return syClone(m);
+}
+function applyState(m){
+  let changed = false;
+  SYNCED.forEach(k => { if (m[k] === undefined || sySame(m[k], S[k])) return; S[k] = m[k]; store.set(k, m[k]); changed = true; if (k === "theme") applyTheme(S.theme); if (k === "provider" || k === "key") { S.model = ""; store.set("model", ""); } });
+  return changed;
+}
+async function syncOnce(ref, uid){
+  let sent, result, at = 0;
+  await fbDb.runTransaction(async tx => {
+    const snap = await tx.get(ref), d = snap.exists ? snap.data() : null;
+    if (userRef !== ref) throw new Error("signed out");
+    settlePend(uid, d); sent = syState(); at = d && d.updatedAt || Date.now();
+    result = d ? mergeState(baseFor(uid), sent, d, (d.updatedAt || 0) < store.get("updatedAt", 0)) : sent;
+    if (d && SYNCED.every(k => d[k] !== undefined && sySame(result[k], d[k]))) return;   // the account already has everything
+    const id = Math.random().toString(36).slice(2, 12); at = Date.now();
+    store.set("syncPend", { uid, id, d: sent });
+    tx.set(ref, { ...result, updatedAt: at, syncIds: [...(d && Array.isArray(d.syncIds) ? d.syncIds : []).slice(-19), id] }, { mergeFields: [...SYNCED, "updatedAt", "syncIds"] });
+  });
+  if (userRef !== ref) return;
+  const now = mergeState(sent, syState(), result);   // keeps what happened on this device while saving
+  store.set("syncPend", null); setBase(uid, result);
+  const more = applyState(now); store.set("updatedAt", at); store.set("lastSync", Date.now());
+  if (more && (current === "home" || current === "simple")) renderHome();
+}
+let syncBusy = null, syncAgain = false;
+function syncNow(){
+  if (!userRef || !me) return Promise.resolve(false);
+  if (syncBusy) { syncAgain = true; return syncBusy; }
+  const ref = userRef;
+  syncBusy = syncOnce(ref, me.uid).then(() => true, () => false).then(ok => {
+    const again = syncAgain; syncBusy = null; syncAgain = false;
+    if (userRef !== ref) return ok;
+    if (ok && again) return syncNow();
+    if (!ok) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 30000); }   // no internet: try again
+    return ok;
+  });
+  return syncBusy;
+}
+addEventListener("online", () => { if (userRef) syncNow(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { saveTime(); if (userRef) { clearTimeout(syncTimer); syncNow(); } } });
 /* ---------- time spent learning ---------- */
 // Counted in 10-second steps while Lena is on screen and you've touched, typed or spoken in the last 2 minutes
@@ -840,8 +924,21 @@ function renderTime(){
 // New defaults (no auto-send, light theme) applied once per account.
 function migratePrefs(){ if (S.prefsV2) return; S.autoSend = false; if (S.theme === "system") S.theme = "light"; S.prefsV2 = true; ["autoSend", "theme", "prefsV2"].forEach(persist); applyTheme(S.theme); }
 migratePrefs();
-// A different person signing in on this phone starts from their own account, not the last person's progress.
-function resetLocal(){ SYNCED.forEach(k => { if (k === "key" || k === "provider") return; S[k] = structuredClone(DEFAULTS[k]); store.set(k, S[k]); }); try { Object.keys(localStorage).filter(k => k.startsWith("lena:news:")).forEach(k => localStorage.removeItem(k)); } catch {} }
+// A different person signing in on this phone starts from their own account: not the last person's progress, and not their key.
+// Call words not counted yet are put aside for the person who said them, and come back when they sign in again.
+function switchPerson(from, to){
+  SYNCED.forEach(k => { S[k] = structuredClone(DEFAULTS[k]); store.set(k, S[k]); }); S.model = ""; store.set("model", "");
+  syncBase = null;
+  try {
+    ["lena:callWords", "voicetest:words"].forEach(k => {
+      const mine = localStorage.getItem(k), theirs = localStorage.getItem(k + "@" + to);
+      if (mine) localStorage.setItem(k + "@" + from, mine);
+      if (theirs) { localStorage.setItem(k, theirs); localStorage.removeItem(k + "@" + to); } else localStorage.removeItem(k);
+    });
+    ["lena:syncBase", "lena:syncPend", "lena:brief", "lena:widgetWords", "lena:widgetCloudLast", "voicetest:cfg", "scenetest:cfg"].forEach(k => localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k => k.startsWith("lena:news:")).forEach(k => localStorage.removeItem(k));
+  } catch {}
+}
 const allWords = () => [...new Set([...BASE_WORDS, ...S.added])];
 
 /* ---------- word bank: the most useful German words, ranked by how common they are ---------- */
@@ -953,7 +1050,9 @@ $("advBtn").onclick = () => { S.adv = !S.adv; persist("adv"); show("home"); };
 $("goBtn").onclick = () => openCall();
 $("chatBtn1").onclick = openTalk;
 // The video call is Lena's main way to talk; the text chat stays for typing and voice notes.
-function openCall(topic){ if (!S.key) { renderSettings(); show("settings", "Settings"); return; } saveBrief(); location.href = "labs/voice-test.html" + (topic ? "?topic=" + encodeURIComponent(topic) : ""); }
+function openCall(topic){ if (!S.key) { renderSettings(); show("settings", "Settings"); return; }
+  if (S.provider !== "gemini" || keyMismatch()) { renderSettings(); show("settings", "Settings"); toast("Video calls need Google Gemini and a Gemini key"); return; }
+  saveBrief(); location.href = "labs/voice-test.html" + (topic ? "?topic=" + encodeURIComponent(topic) : ""); }
 $("barWords").onclick = () => { renderWords(); show("words", "Words"); };
 $("barSet").onclick = () => { renderSettings(); show("settings", "Settings"); };
 $("setupBtn").onclick = () => { renderSettings(); show("settings", "Settings"); };
@@ -1077,7 +1176,7 @@ function releaseNative(){ try { if (typeof natPlayer !== "undefined" && natPlaye
 const voiceLog = [];   // last events, for the voice check
 function vlog(msg){ voiceLog.push(new Date().toLocaleTimeString() + " " + msg); if (voiceLog.length > 30) voiceLog.shift(); }
 let phoneVoiceFails = 0;   // full failures this session (both ways); after one, the AI voice takes over for the session (when there is a key)
-const aiVoiceOK = () => !!S.key && S.provider === "gemini";
+const aiVoiceOK = () => !!S.key && S.provider === "gemini" && !keyMismatch();
 const voiceMode = () => S.voiceOut === "ai" && aiVoiceOK() ? "ai" : S.voiceOut === "phone" || !aiVoiceOK() ? "phone" : (phoneVoiceFails >= 1 ? "ai" : "phone");
 function speak(text, rate, onEnd){
   const clean = String(text || "").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
@@ -1387,7 +1486,10 @@ async function pickModel(){
   persist("model"); return S.model;
 }
 function claudeHeaders(){ return { "x-api-key": S.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", "content-type": "application/json" }; }
+// A key is only ever sent to the company it belongs to.
+const keyMismatch = () => S.provider === "gemini" ? /^sk-ant-/.test(S.key) : /^(AIza|AQ\.)/.test(S.key);
 async function callLLM(system, messages, signal, maxTokens = 1500){
+  if (keyMismatch()) throw new Error(S.provider === "gemini" ? "This is a Claude key, but Google Gemini is chosen. Change one of them in Settings." : "This is a Gemini key, but Claude is chosen. Change one of them in Settings.");
   if (S.provider === "gemini") {
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
@@ -1678,15 +1780,6 @@ function checkAchievements(){
   if (current === "ach") renderAch();
   achNextPop();
   return fresh;
-}
-// Unlocks from the account and this phone are combined, so nothing earned is ever lost.
-function mergeAch(localAch, localCounts){
-  const a = S.ach && typeof S.ach === "object" ? S.ach : {};
-  Object.entries(localAch || {}).forEach(([id, v]) => { if (!a[id] || (v.at && v.at < a[id].at)) a[id] = { ...(a[id] || {}), ...v }; });
-  S.ach = a; const c = achCounts(), l = localCounts || {};
-  ["voice", "stories", "vRounds", "perfect"].forEach(k => c[k] = Math.max(+c[k] || 0, +l[k] || 0));
-  c.newsDays = [...new Set([...(c.newsDays || []), ...(l.newsDays || [])])].sort().slice(-60);
-  store.set("ach", S.ach); store.set("counts", S.counts);
 }
 const achWho = () => { const n = me && (me.displayName || "").trim(); return n ? n.split(/\s+/)[0] : me && me.email ? me.email.split("@")[0] : ""; };
 const achDate = t => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -2815,18 +2908,19 @@ async function onUser(u){
   try {
     const snap = await ref.get();
     const localUid = store.get("uid", null), localAt = store.get("updatedAt", 0);
-    if (localUid !== u.uid) { if (localUid) resetLocal(); store.set("uid", u.uid); }
     const d = snap.exists ? snap.data() : null;
-    const localAch = S.ach || {}, localCounts = achCounts();
-    // The account copy wins unless this phone has newer changes that never reached it.
-    const takeServer = !!d && (localUid !== u.uid || (d.updatedAt || 0) >= localAt);
-    if (takeServer) { SYNCED.forEach(k => { if (d[k] !== undefined && !(k === "key" && !d[k])) { S[k] = d[k]; store.set(k, d[k]); } }); store.set("updatedAt", d.updatedAt || Date.now()); }
-    if (takeServer) mergeAch(localAch, localCounts); else if (d) mergeAch(d.ach, d.counts);
+    if (localUid !== u.uid) {
+      if (localUid) switchPerson(localUid, u.uid);
+      store.set("uid", u.uid);
+      if (d) applyState(d.key ? d : { ...d, key: undefined, provider: undefined });   // new on this phone: start from the account
+    } else if (d) { settlePend(u.uid, d); applyState(mergeState(baseFor(u.uid), syState(), d, (d.updatedAt || 0) < localAt)); }
+    if (d) { const b = {}; SYNCED.forEach(k => b[k] = d[k]); setBase(u.uid, b); store.set("updatedAt", d.updatedAt || Date.now()); }
+    achCounts();
     userRef = ref;
     widgetTokensFrom(d);
     migratePrefs(); applyTheme(S.theme);
     seedWords();
-    if (!d || !takeServer || (!d.key && S.key)) syncNow();
+    syncNow();   // sends anything the account doesn't have yet; writes nothing if it has it all
     show("home");
     sendWidget();   // the widget gets the account's numbers, not what this phone had before sign-in
   } catch (e) {
@@ -2842,7 +2936,7 @@ $("signInBtn").onclick = async () => {
     else if (e && e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") $("gateMsg").textContent = "Sign-in didn't work: " + (e.message || e.code);
   }
 };
-async function signOut(){ stopAll(); clearTimeout(syncTimer); if (userRef) syncNow(); userRef = null; try { await fbAuth.signOut(); } catch {} }
+async function signOut(){ stopAll(); saveTime(); clearTimeout(syncTimer); if (userRef) await Promise.race([syncNow(), new Promise(r => setTimeout(r, 5000))]); clearTimeout(syncTimer); userRef = null; try { await fbAuth.signOut(); } catch {} }
 $("switchBtn").onclick = signOut;
 $("signOutBtn").onclick = signOut;
 

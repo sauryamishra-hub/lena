@@ -979,6 +979,80 @@ const tests = {
     check('T62f', 'No JS errors', log.errs.length === 0, log.errs.join(' | '));
     await ctx.close();
   },
+  async T63_two_devices(b){
+    const now = Date.now(), server = { ...USER, prefsV2: true, theme: 'light', added: ['Apfel', 'Tee'], sessions: 7, days: ['2026-01-05'], mistakes: [], stats: { tee: { s: 3, c: 3, x: 0, l: 0, vo: 0, vm: 0, k: 0, t: now - 9e6 } }, updatedAt: now - 9e6 };
+    const { p, ctx, log } = await setup(b, { fb: true, uid: 'u1', state: { ...server, uid: 'u1' }, server });
+    await p.waitForTimeout(1500);
+    const srv = () => p.evaluate(() => JSON.parse(localStorage.__server_u1)), loc = k => p.evaluate(k => JSON.parse(localStorage['lena:' + k] || 'null'), k);
+    // Another device practises while this one stays open
+    const other = fn => p.evaluate(f => { const d = JSON.parse(localStorage.__server_u1); new Function('d', f)(d); d.updatedAt = Date.now(); localStorage.__server_u1 = JSON.stringify(d); }, fn);
+    await other(`d.added.push('Zug', 'Bahnhof'); d.sessions += 2; d.days.push('2026-01-07'); d.mistakes = [{ you: 'a', better: 'b', why: '', at: '2026-01-07' }]; d.stats.tee.c += 2; d.stats.tee.s += 2; d.level = 'A2';`);
+    await p.click('#barSet'); await p.click('#themeSeg [data-theme="dark"]'); await p.waitForTimeout(1700);
+    let d = await srv();
+    check('T63a', 'A device left open changes only its theme: the other device\'s words, chats, days and mistakes stay', d.theme === 'dark' && d.added.includes('Zug') && d.added.includes('Bahnhof') && d.sessions === 9 && d.days.includes('2026-01-07') && d.mistakes.length === 1 && d.stats.tee.c === 5 && d.level === 'A2', JSON.stringify([d.theme, d.added, d.sessions, d.days, d.mistakes.length, d.stats.tee, d.level]));
+    check('T63b', '…and this device picks them up too', (await loc('sessions')) === 9 && (await loc('added')).includes('Zug') && (await loc('level')) === 'A2');
+    // Both practise at the same time: everything counts, once
+    await p.click('#backBtn'); await other(`d.sessions += 1; d.stats.tee.c += 1; d.stats.tee.s += 1; d.added.push('Brot');`);
+    await p.click('#chatBtn1'); await p.waitForTimeout(500);
+    await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(600);
+    await p.click('#endBtn'); await p.waitForTimeout(1900); d = await srv();
+    check('T63c', 'Both devices practise at once: chats and correct uses add up, no word is lost', d.sessions === 11 && d.stats.tee.c === 7 && d.added.includes('Brot') && d.added.includes('Banane'), JSON.stringify([d.sessions, d.stats.tee, d.added]));
+    // Saved, but Lena is closed before she hears back: not counted twice next time
+    await p.evaluate(() => { window.__dieAfterCommit = true; }); await p.click('#chatBtn1'); await p.waitForTimeout(500);
+    await p.evaluate(() => { document.getElementById('input').value = 'Ich trinke Tee'; document.getElementById('sendBtn').click(); }); await p.waitForTimeout(500);
+    await p.click('#endBtn'); await p.waitForTimeout(1700); const mid = (await srv()).stats.tee.c;
+    await other(`d.sessions += 1;`); await p.reload(); await p.waitForTimeout(2200); d = await srv();
+    check('T63d', 'Closed before the "saved" answer arrives: nothing lost, nothing counted twice', mid === 8 && d.stats.tee.c === 8 && d.sessions === 13, JSON.stringify([mid, d.stats.tee.c, d.sessions]));
+    // No internet: kept here, saved when it is back
+    await p.evaluate(() => { window.__offline = true; }); await p.click('#barSet'); await p.click('#themeSeg [data-theme="light"]'); await p.waitForTimeout(1600);
+    const off = (await srv()).theme; await p.evaluate(() => { window.__offline = false; dispatchEvent(new Event('online')); }); await p.waitForTimeout(400);
+    check('T63e', 'Without internet nothing is lost; it is saved when the connection is back', off === 'dark' && (await srv()).theme === 'light');
+    const at = (await srv()).updatedAt; await p.reload(); await p.waitForTimeout(2000);
+    check('T63f', 'Opening Lena with nothing new writes nothing to the account', (await srv()).updatedAt === at);
+    // An older Lena on another device still writes its whole old copy: this device puts back what it knew
+    await other(`d.sessions = 7; d.added = ['Apfel', 'Tee']; d.days = ['2026-01-05']; d.stats.tee.c = 3; delete d.syncIds;`);
+    await p.click('#barSet'); await p.click('#themeSeg [data-theme="dark"]'); await p.waitForTimeout(1700); d = await srv();
+    check('T63g', 'Progress overwritten by an older Lena version is put back', d.sessions === 13 && d.added.includes('Zug') && d.stats.tee.c === 8, JSON.stringify([d.sessions, d.added, d.stats.tee.c]));
+    check('T63h', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T64_second_person_same_phone(b){
+    const { p, ctx, log } = await setup(b, { fb: true, uid: 'u1', state: { ...USER, prefsV2: true, key: 'KEY-ONE', uid: 'u1', added: ['Tee'] }, server: { ...USER, prefsV2: true, key: 'KEY-ONE', added: ['Tee'], updatedAt: 100 } });
+    await p.waitForTimeout(1500);
+    // u1 made a call that isn't counted yet, and typed a key on the call page; then u2 signs in on the same phone
+    await p.evaluate(() => { localStorage['lena:callWords'] = JSON.stringify([{ at: Date.now(), text: 'Ich trinke Tee', wrong: [], taught: [] }]); localStorage['voicetest:cfg'] = JSON.stringify({ key: 'KEY-ONE' }); localStorage.__uid = 'u2'; });
+    await p.reload(); await p.waitForTimeout(2200);
+    const r = await p.evaluate(() => ({ phone: JSON.parse(localStorage['lena:key'] || '""'), acct: JSON.parse(localStorage.__server_u2 || '{}'), call: localStorage['voicetest:cfg'] || null, u1: JSON.parse(localStorage.__server_u1).key }));
+    check('T64a', "The second person doesn't get the first person's key, on the phone or in their account", !r.phone && !r.acct.key && !r.call && r.u1 === 'KEY-ONE', JSON.stringify([r.phone, r.acct.key, r.call, r.u1]));
+    check('T64b', "The first person's call words don't count for the second person", !(r.acct.stats || {}).tee, JSON.stringify(r.acct.stats));
+    await p.evaluate(() => { localStorage.__uid = 'u1'; }); await p.reload(); await p.waitForTimeout(2200);
+    const back = await p.evaluate(() => ({ key: JSON.parse(localStorage['lena:key']), tee: JSON.parse(localStorage.__server_u1).stats.tee }));
+    check('T64c', 'Back to the first person: their key returns from their account and their call words are counted once', back.key === 'KEY-ONE' && back.tee && back.tee.c === 1, JSON.stringify(back));
+    check('T64d', 'No JS errors', !log.errs.length, log.errs.join(' | '));
+    await ctx.close();
+  },
+  async T65_keys_go_to_their_own_company(b){
+    let r = await setup(b, { state: { ...USER, provider: 'claude', key: 'sk-ant-test' } });
+    await r.p.click('#goBtn'); await r.p.waitForTimeout(500);
+    check('T65a', 'Claude chosen: the call button explains that calls need Gemini', await vis(r.p, 'settings') && /Gemini key/.test(await r.p.textContent('#toast')) && !/voice-test/.test(r.p.url()));
+    await r.ctx.close();
+    r = await setup(b, { state: { ...USER, provider: 'gemini', key: 'sk-ant-test' } });
+    await r.p.click('#chatBtn1'); await r.p.waitForTimeout(700);
+    check('T65b', 'A Claude key with Gemini chosen is never sent to Google, and the chat says why', !r.log.calls.length && !r.log.tts && /This is a Claude key/.test(await r.p.textContent('#msgs')), r.log.calls.length + ' calls');
+    await r.ctx.close();
+    for (const [id, st, ok] of [['T65c', { key: 'sk-ant-test', provider: 'claude' }, false], ['T65d', { key: 'sk-ant-test', provider: 'gemini' }, false], ['T65e', { key: 'gem-key', provider: 'gemini' }, true]]) {
+      const ctx = await b.newContext({ permissions: ['microphone'] });
+      await ctx.addInitScript(st => { for (const [k, v] of Object.entries(st)) localStorage.setItem('lena:' + k, JSON.stringify(v)); window.__urls = []; window.WebSocket = class { constructor(u){ window.__urls.push(u); } send(){} close(){} };
+        const node = () => ({ connect(){}, disconnect(){}, port: {} }); window.AudioContext = class { constructor(){ this.audioWorklet = { addModule: async () => {} }; } resume(){ return Promise.resolve(); } createAnalyser(){ return { ...node(), fftSize: 512, getByteTimeDomainData(){} }; } createMediaStreamSource(){ return node(); } }; window.AudioWorkletNode = function(){ return node(); };
+        navigator.mediaDevices.getUserMedia = async () => ({ getTracks(){ return []; } }); }, st);
+      const p = await ctx.newPage(); p.on('dialog', d => d.dismiss());
+      await p.goto(require('url').pathToFileURL(require('path').join(__dirname, '..', 'labs', 'voice-test.html')).href); await p.waitForTimeout(300);
+      await p.evaluate(() => document.getElementById('call').click()); await p.waitForTimeout(400);
+      const urls = await p.evaluate(() => window.__urls);
+      check(id, ok ? 'Call page: a Gemini key still starts a call' : `Call page: a Claude key (${st.provider} chosen) is never sent to Google`, ok ? urls.length === 1 && urls[0].includes('gem-key') : urls.length === 0, urls.length + ' connections');
+      await ctx.close();
+    }
+  },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
       const { p, ctx } = await setup(b, { state: { ...USER, theme: scheme }, scheme, w, h: w === 360 ? 740 : 915 });

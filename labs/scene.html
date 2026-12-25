@@ -104,7 +104,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 
 // ---------- settings ----------
 const cfg = JSON.parse(localStorage.getItem("scenetest:cfg") || "{}");
-function lenaKey(){ try { return JSON.parse(localStorage.getItem("lena:key") || '""') || (JSON.parse(localStorage.getItem("voicetest:cfg") || "{}").key || ""); } catch { return ""; } }
+// Never a Claude key: this page talks to Google.
+function lenaKey(){ try { return [JSON.parse(localStorage.getItem("lena:key") || '""'), JSON.parse(localStorage.getItem("voicetest:cfg") || "{}").key].find(k => k && !/^sk-ant-/.test(k)) || ""; } catch { return ""; } }
 $("key").value = cfg.key || ""; if (cfg.voiceMode) $("voiceMode").value = cfg.voiceMode;
 function saveCfg(){ cfg.key = $("key").value.trim(); cfg.voiceMode = $("voiceMode").value; localStorage.setItem("scenetest:cfg", JSON.stringify(cfg)); }
 $("voiceMode").onchange = saveCfg;

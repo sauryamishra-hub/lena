@@ -21,6 +21,8 @@ The full product history and roadmap live in `G:\My Drive\German\claude\german-a
   `const CACHE = "lena-vx.y.z"` in `sw.js`. Forgetting the second one keeps old files cached on phones.
 - **Never empty a file by accident.** Do not write `open(f,"w").write(open(f).read()...)` — it truncates first
   (this emptied `sw.js` twice). Use the Edit tool or read fully, then write.
+- **Never write the account copy directly.** Several devices share one account: `syncNow()` combines through `mergeState()`.
+  A new key in `SYNCED` is treated as a single value (last change wins); if it is a counter or a list, add its rule there.
 - **No secrets in the repo.** It is public. No API keys, no real email addresses in tests (use `example.com`).
   The Gemini key lives on each user's phone; Firebase web config is public by design.
 - **Keep the look.** Jost + Newsreader italic; light paper grey, black 2px borders, red #D52B1E, gold #F2B705;
