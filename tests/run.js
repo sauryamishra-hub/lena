@@ -773,7 +773,7 @@ const tests = {
     await ctx.close();
   },
   async T51_vocab_native_audio(b){
-    const R = {"hello":"Hallo","bye":"tschüss","thank you":"danke","please":"bitte","yes":"ja","no":"nein","I":"ich","you (one friend)":"du","we":"wir","is":"ist","am":"bin","are (you)":"bist","and":"und","or":"oder","good":"gut","very":"sehr","not":"nicht","what":"was","where":"wo","how":"wie","today":"heute","water":"Wasser","coffee":"Kaffee","tea":"Tee","to eat":"essen","to drink":"trinken","to go":"gehen","to have":"haben","name":"Name","excuse me":"Entschuldigung"};
+    const R = {"hello":"hallo","bye":"tschüss","thank you":"danke","please":"bitte","yes":"ja","no":"nein","I":"ich","you (one friend)":"du","we":"wir","is":"ist","am":"bin","are (you)":"bist","and":"und","or":"oder","good":"gut","very":"sehr","not":"nicht","what":"was","where":"wo","how":"wie","today":"heute","water":"Wasser","coffee":"Kaffee","tea":"Tee","to eat":"essen","to drink":"trinken","to go":"gehen","to have":"haben","name":"Name","excuse me":"Entschuldigung"};
     const native = Object.fromEntries(Object.values(R).map(w => ['De-' + w + '.ogg', w]).map(([f, w]) => [w, f]));
     const { p, ctx, log } = await setup(b, { native, state: { ...USER, adv: true, newPerRound: 0 } });
     await p.evaluate(() => { window.__played = []; window.Audio = class { constructor(s){ this.src = s; } play(){ window.__played.push(this.src); setTimeout(() => this.onended && this.onended(), 300); return Promise.resolve(); } pause(){} }; });
@@ -1232,6 +1232,21 @@ const tests = {
       check('T71o-' + w, `Every word can be tapped and the card fits at ${w} × ${h}`, ok); await o.ctx.close(); }
     const { p: q, ctx: c2 } = await setup(b, { state: { ...USER, added: ['Brücke'], stats: { brücke: { c: 6, s: 6, t: Date.now() } }, callWords: [{ at: Date.now(), text: '', looked: ['Brücke'] }] } });
     check('T71p', 'The app counts a word looked up in a call as one to practise more', await q.evaluate(() => JSON.parse(localStorage['lena:stats'])['brücke'].k) === 1); await c2.close();
+  },
+  async T72_widget_calls_lena(b){
+    const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }, days = [day(3), day(2), day(1)];
+    const go = async (state, q = '&go=call') => { const { p, ctx, log } = await setup(b, { fb: true, query: '?app=android&av=6&avn=1.5&wt=abcdefghijklmnopqrstuvwx12', uid: 'u1', email: 'x@gmail.com', state: { onboarded: true, coachSeen: 3, achInit: true, days, ...state }, server: { onboarded: true, coachSeen: 3, days, ...state, updatedAt: Date.now() + 1e6 } });
+      await p.route('**/labs/voice-test.html*', r => r.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>call</title><p>call page</p>' }));
+      if (q) await p.goto(p.url() + q); await p.waitForTimeout(2000); return { p, ctx, log }; };
+    const G = { key: 'gem-key', provider: 'gemini' };
+    let r = await go(G); check('T72a', "Call Lena on the widget opens the call, once you're signed in", /voice-test\.html/.test(r.p.url()), r.p.url());
+    await r.p.goBack(); await r.p.waitForTimeout(2000); check('T72b', "Coming back from that call shows Lena's home and does not call again", !/voice-test/.test(r.p.url()) && !/go=call/.test(r.p.url()) && /app=android/.test(r.p.url()), r.p.url()); await r.ctx.close();
+    r = await go({ key: '', provider: 'gemini' }); check('T72c', 'Without a key it opens Settings instead of a broken call', !/voice-test/.test(r.p.url()) && await vis(r.p, 'settings'), r.p.url()); await r.ctx.close();
+    r = await go(G, ''); await r.p.waitForTimeout(2000); const w = await r.p.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('__fs_widgets_abcdefghijklmnopqrstuvwx12')).json));
+    check('T72d', 'Opening Lena normally does not call; the widget is told the days in a row and the last practice day', !/voice-test/.test(r.p.url()) && w.streak === 3 && w.last === days[2], JSON.stringify([w.streak, w.last]));
+    check('T72e', "The app's own version name is shown, no JS errors", /app 1\.5/.test(await r.p.textContent('#ver1')) && !r.log.errs.length, r.log.errs.join(' | '));
+    await r.ctx.close(); const fs = require('fs'), root = require('path').join(__dirname, '..'), icons = JSON.parse(fs.readFileSync(root + '/manifest.webmanifest')).icons, sizes = icons.map(i => { const f = fs.readFileSync(root + '/' + i.src); return f.readUInt32BE(16) + 'x' + f.readUInt32BE(20) === i.sizes; });
+    check('T72f', 'Every icon the app names exists in its size, with separate versions for phones that crop icons', sizes.length === 4 && sizes.every(Boolean) && icons.map(i => i.purpose).join() === 'any,maskable,any,maskable', sizes.join());
   },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
