@@ -103,4 +103,12 @@ async function swipe(p, sel, dx, dy){
 }
 const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const vis = (p, id) => p.evaluate(id => !document.getElementById(id).hidden, id);
-module.exports = { setup, swipe, overflow, vis, APP, APP_FB };
+// Goes to a place the way a person does: through the bottom bar, the topics panel or the Settings icon.
+async function open(p, where){
+  if (await p.isVisible('#backBtn')) await p.click('#backBtn');
+  const tap = async (...sel) => { for (const s of sel) await p.click(s); };
+  const ways = { home: ['#tabLena'], words: ['#tabWords'], you: ['#tabYou'], settings: ['#tabYou', '#barSet'], ach: ['#tabYou', '#achBtn'], vocab: ['#tabWords', '#drillCold'],
+    topics: ['#tabLena', '#moreBtn'], chat: ['#tabLena', '#moreBtn', '#chatBtn1'], news: ['#tabLena', '#moreBtn', '#toNews'], tales: ['#tabLena', '#moreBtn', '[data-do="tales"]'] };
+  await tap(...ways[where]);
+}
+module.exports = { setup, open, swipe, overflow, vis, APP, APP_FB };

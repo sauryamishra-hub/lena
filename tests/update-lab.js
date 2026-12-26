@@ -33,7 +33,7 @@ const results = []; const check = (n, ok, note = '') => results.push([n, !!ok, n
   check('Opened on the built version', /^Lena v\d+\.\d+\.\d+$/.test(v1) && !/v9\.9/.test(v1), v1);
   check('New version on the server + Lena back in front → on Home she reloads into it by herself (despite max-age=600)', /9\.9\.1/.test(await ver()), await ver());
   // 2. New version while in a chat: no reload until you go home
-  await p.click('#chatBtn1'); await p.waitForTimeout(800);
+  await p.click('#moreBtn'); await p.click('#chatBtn1'); await p.waitForTimeout(800);
   const inChat = await p.evaluate(() => !document.getElementById('chat').hidden);
   version = '9.9.2'; await comeBack(); await p.waitForTimeout(4000);
   const stillChat = await p.evaluate(() => !document.getElementById('chat').hidden), midVer = await ver();

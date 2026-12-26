@@ -4,7 +4,7 @@
 // In both, the admin address is swapped for the made-up one the tests sign in with.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, '.build');
-const FILES = ['index.html', 'vocab.js', 'dict.js', 'stories.js', 'sw.js', 'manifest.webmanifest', 'app-version.json', 'icon-192.png', 'icon-512.png'];
+const FILES = ['index.html', 'vocab.js', 'dict.js', 'stories.js', 'sw.js', 'manifest.webmanifest', 'app-version.json', 'icon-192.png', 'icon-512.png', 'lena-home.jpg', 'lena-blink.webp'];
 const TEST_ADMIN = 'admin@example.com';
 
 const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');

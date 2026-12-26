@@ -25,8 +25,10 @@ The full product history and roadmap live in `G:\My Drive\German\claude\german-a
   A new key in `SYNCED` is treated as a single value (last change wins); if it is a counter or a list, add its rule there.
 - **No secrets in the repo.** It is public. No API keys, no real email addresses in tests (use `example.com`).
   The Gemini key lives on each user's phone; Firebase web config is public by design.
-- **Keep the look.** Jost + Newsreader italic; light paper grey, black 2px borders, red #D52B1E, gold #F2B705;
-  dark charcoal #0F1013, gold #E9B949, red #E5484D.
+- **Keep the look** (new since 26 Dec 2026, approved by Saurya). Three places in the bottom bar: Lena, Words, You. One main button per
+  screen (`.big1`/`.send`, honey #FFC83D); everything else goes in a panel (`openSheet`) or behind an existing place, never as another
+  button on the home screen. Gabarito titles, Figtree text; white or #101A14, soft green #EDF3EC cards, green #2F7A4B; red only for stop
+  and mistakes. No outlined boxes, no capitals, no text under 13px, nothing to tap under 44px.
 - **Firestore rules** are changed only with Saurya's approval (collections: invites, users/{uid}, news/{day_level},
   widgets/{code}).
 
