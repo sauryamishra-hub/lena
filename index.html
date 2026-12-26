@@ -677,7 +677,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.8.0";
+const VERSION = "2.8.1";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -2245,6 +2245,7 @@ function applyCallWords(){
     }
     (item.wrong || []).forEach(x => { const w = entryFor(x); if (w && !used.has(w)) { bump(w, "s"); bump(w, "x"); n++; } });
     (item.right || []).forEach(x => { const w = entryFor(x); if (w && !used.has(w)) { bump(w, "s"); bump(w, "c"); n++; } });   // answered right in a quiz
+    (item.looked || []).forEach(x => { const w = entryFor(x); if (w) { bump(w, "k"); n++; } });   // tapped in the captions to see the meaning
     learnTaught(item.taught, true);
     noteInterest([...used]);
     if (Array.isArray(item.fixes) && item.fixes.length) { S.mistakes = [...item.fixes.filter(f => f && f.better).map(f => ({ you: String(f.you || ""), better: String(f.better), why: String(f.why || ""), at: today() })), ...S.mistakes].slice(0, 200); persist("mistakes"); }

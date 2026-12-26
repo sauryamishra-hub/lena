@@ -1036,12 +1036,13 @@ const tests = {
     const { p, ctx, log } = await setup(b, { fb: true, uid: 'u1', state: { ...USER, prefsV2: true, key: 'KEY-ONE', uid: 'u1', added: ['Tee'] }, server: { ...USER, prefsV2: true, key: 'KEY-ONE', added: ['Tee'], updatedAt: 100 } });
     await p.waitForTimeout(1500);
     // u1 made a call that isn't counted yet, and typed a key on the call page; then u2 signs in on the same phone
-    await p.evaluate(() => { localStorage['lena:callWords'] = JSON.stringify([{ at: Date.now(), text: 'Ich trinke Tee', wrong: [], taught: [] }]); localStorage['voicetest:cfg'] = JSON.stringify({ key: 'KEY-ONE' }); localStorage.__uid = 'u2'; });
-    await p.reload(); await p.waitForTimeout(2200);
+    // On a busy computer the browser can lose what was stored just before a reload: go on only when the switch has arrived.
+    const switchTo = async (uid, before) => { for (let i = 0; i < 5; i++) { await p.evaluate(before); await p.evaluate(u => { localStorage.__uid = u; }, uid); await p.waitForTimeout(300); await p.reload(); if (await p.evaluate(() => localStorage.__uid) === uid) break; } await p.waitForFunction(u => localStorage['lena:uid'] === JSON.stringify(u), uid, { timeout: 15000 }); await p.waitForTimeout(2200); };
+    await switchTo('u2', () => { localStorage['lena:callWords'] = JSON.stringify([{ at: Date.now(), text: 'Ich trinke Tee', wrong: [], taught: [] }]); localStorage['voicetest:cfg'] = JSON.stringify({ key: 'KEY-ONE' }); });
     const r = await p.evaluate(() => ({ phone: JSON.parse(localStorage['lena:key'] || '""'), acct: JSON.parse(localStorage.__server_u2 || '{}'), call: localStorage['voicetest:cfg'] || null, u1: JSON.parse(localStorage.__server_u1).key }));
     check('T64a', "The second person doesn't get the first person's key, on the phone or in their account", !r.phone && !r.acct.key && !r.call && r.u1 === 'KEY-ONE', JSON.stringify([r.phone, r.acct.key, r.call, r.u1]));
     check('T64b', "The first person's call words don't count for the second person", !(r.acct.stats || {}).tee, JSON.stringify(r.acct.stats));
-    await p.evaluate(() => { localStorage.__uid = 'u1'; }); await p.reload(); await p.waitForTimeout(2200);
+    await switchTo('u1', () => {});
     const back = await p.evaluate(() => ({ key: JSON.parse(localStorage['lena:key']), tee: JSON.parse(localStorage.__server_u1).stats.tee }));
     check('T64c', 'Back to the first person: their key returns from their account and their call words are counted once', back.key === 'KEY-ONE' && back.tee && back.tee.c === 1, JSON.stringify(back));
     check('T64d', 'No JS errors', !log.errs.length, log.errs.join(' | '));
@@ -1202,6 +1203,35 @@ const tests = {
     await ctx.close();
     for (const [w, h2] of [[844, 390], [360, 640], [1280, 800], [1920, 1080], [768, 1024]]) { const { p, ctx } = await setup(b, { state: USER, w, h: h2 }); const ok = await p.evaluate(() => ['goBtn', 'moreBtn', 'tabYou', 'hello'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.width > 0; }) && document.getElementById('face').getBoundingClientRect().width >= innerWidth * (innerWidth > innerHeight ? .5 : .9) && document.documentElement.scrollWidth <= innerWidth);
       await p.screenshot({ path: SHOTS + `home_${w}.png` }); check('T70i-' + w, `Everything on the home screen fits at ${w} × ${h2}`, ok); await ctx.close(); }
+  },
+  async T71_tap_a_word_in_the_call(b){
+    const open = CALL_OPEN(b), { p, ctx, errs } = await open('?call=1', { key: 'gem-key', provider: 'gemini' });
+    let ai = [], fail = false; await ctx.route('**/v1beta/models/**', r => { ai.push(r.request().postDataJSON().contents[0].parts[0].text); return fail ? r.fulfill({ status: 503, body: '{}' }) : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"base":"Morgenmuffel","en":"someone who is grumpy in the morning"}' }] } }] }) }); });
+    const say = (text, done) => p.evaluate(([text, done]) => __msg({ serverContent: { outputTranscription: { text }, ...(done ? { turnComplete: true } : {}) } }), [text, done]);
+    const tap = w => p.locator('#capText .wd', { hasText: new RegExp('^' + w + '$') }).first().click(), card = () => p.isVisible('#word').then(v => v ? p.innerText('#word') : ''), queue = () => p.evaluate(() => JSON.parse(localStorage['lena:callWords'] || '[]').flatMap(x => x.looked || []).join());
+    await say('Wir gehen über die alte Brücke in die St'); await tap('Brücke');
+    check('T71a', 'Tapping a word in her caption shows its English at once, with no AI call', /die Brücke/.test(await card()) && /bridge/.test(await card()) && !ai.length, await card());
+    const n = await p.evaluate(() => __sent.length); await say('adt. Ich rufe dich morgen an, a bridge.', true); await p.waitForTimeout(200);
+    check('T71b', 'Her line can grow while the meaning stays open', /bridge/.test(await card()) && /Stadt/.test(await p.textContent('#capLena')) && await p.evaluate(() => document.querySelector('.wd.sel').textContent) === 'Brücke');
+    const pos = await p.evaluate(() => { const a = document.getElementById('word').getBoundingClientRect(), c = document.getElementById('capLena').getBoundingClientRect(); return a.left >= 0 && a.right <= innerWidth && a.top >= 0 && a.bottom <= c.top; }); check('T71c', 'The card sits above her line and covers none of it', pos);
+    await tap('rufe'); const r1 = await card(); await tap('an'); const r2 = await card(); check('T71d', 'Both halves of a split verb give the whole verb', /anrufen/.test(r1) && /to call/.test(r1) && /anrufen/.test(r2), r1 + ' | ' + r2);
+    check('T71e', 'Her English words are not tappable', !(await p.locator('#capText .wd', { hasText: /^bridge$/ }).count()));
+    await tap('an'); const shut = !(await card()); await tap('Stadt'); await p.mouse.click(200, 250); check('T71f', 'A second tap, or a tap anywhere else, closes it', shut && !(await card()));
+    check('T71g', 'Tapping never interrupts the call or sends her anything', await p.evaluate(n => __sent.slice(n).every(m => !JSON.stringify(m).includes('learner tapped')) && state === 'waiting', n));
+    check('T71h', 'Looked-up words are kept for the app, each once', await queue() === 'Brücke,anrufen,Stadt', await queue());
+    await say('Haben Sie das Essen? Mein Bruder ist ein Morgenmuffel.', true); await p.waitForTimeout(100); await tap('Essen'); const e1 = await card(); await tap('Sie'); const e2 = await card();
+    check('T71i', 'The sentence decides: das Essen is food, Sie inside a sentence is the formal you', /das Essen/.test(e1) && /food/.test(e1) && /you \(formal\)/.test(e2), e1 + ' | ' + e2);
+    await tap('Morgenmuffel'); await p.waitForTimeout(400); const m1 = await card(); await tap('Bruder'); await tap('Morgenmuffel');
+    check('T71j', 'A word the dictionary lacks is looked up with its sentence, once', /grumpy/.test(m1) && /grumpy/.test(await card()) && ai.length === 1 && /Mein Bruder/.test(ai[0]), m1 + ' ' + ai.length);
+    fail = true; await say('Das ist ein Quatschkopfding.', true); await p.waitForTimeout(100); check('T71k', 'A new line closes the old meaning', !(await card()));
+    await tap('Quatschkopfding'); await p.waitForTimeout(500); check('T71l', 'If the lookup fails it says so', /Couldn't look this up/.test(await card()), await card());
+    await p.click('#help'); check('T71m', 'Help closes the card and mentions the tap', !(await card()) && /Tap any word she says/.test(await p.textContent('#helpBox'))); await p.click('#help');
+    await tap('ist'); await p.click('#call'); await p.waitForTimeout(200); check('T71n', 'Ending the call closes it; no JS errors', !(await card()) && !errs.length, errs.join(' | ')); await ctx.close();
+    for (const [w, h] of [[360, 640], [915, 412], [1366, 700]]) { const o = await open('?call=1', { key: 'gem-key', provider: 'gemini' }, { w, h }); await o.p.evaluate(() => __lena('Entschuldigung, wir müssen heute noch einkaufen und danach zusammen kochen. Hast du Hunger?')); await o.p.waitForTimeout(100); let ok = true;
+      for (const x of ['Entschuldigung', 'danach', 'Hunger']) { await o.p.locator('#capText .wd', { hasText: new RegExp('^' + x + '$') }).click({ timeout: 2000 }).catch(() => { ok = false; }); ok = ok && await o.p.evaluate(() => { const a = document.getElementById('word').getBoundingClientRect(); return a.width > 0 && a.left >= 0 && a.right <= innerWidth && a.top >= 0 && a.bottom <= innerHeight; }); }
+      check('T71o-' + w, `Every word can be tapped and the card fits at ${w} × ${h}`, ok); await o.ctx.close(); }
+    const { p: q, ctx: c2 } = await setup(b, { state: { ...USER, added: ['Brücke'], stats: { brücke: { c: 6, s: 6, t: Date.now() } }, callWords: [{ at: Date.now(), text: '', looked: ['Brücke'] }] } });
+    check('T71p', 'The app counts a word looked up in a call as one to practise more', await q.evaluate(() => JSON.parse(localStorage['lena:stats'])['brücke'].k) === 1); await c2.close();
   },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
