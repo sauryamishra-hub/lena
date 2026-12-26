@@ -39,17 +39,23 @@
   #orb.thinking { animation:pulse 1.2s ease-in-out infinite; background:#5A3A1E; }
   @keyframes pulse { 50% { transform:scale(.9); opacity:.7; } }
   #mood { position:absolute; left:0; right:0; top:calc(42% + 66px); text-align:center; font-size:13px; color:var(--gold); }
-  #caps { position:absolute; z-index:2; left:0; right:0; bottom:0; padding:56px max(16px, calc(50% - 340px)) calc(116px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.86)); pointer-events:none; }
+  #caps { position:absolute; z-index:2; left:0; right:0; bottom:0; padding:56px max(16px, calc(50% - 340px)) calc(var(--dock) + 4px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.86)); pointer-events:none; }
   .cap.you { color:#C9C4B8 !important; }
   #caps:empty, #caps.none { display:none; }
-  #typeRow { position:fixed; z-index:11; left:0; right:0; bottom:calc(104px + env(safe-area-inset-bottom)); display:none; gap:8px; padding:8px 12px; background:rgba(15,16,19,.96); }
+  #typeRow { position:fixed; z-index:11; left:0; right:0; bottom:calc(var(--dock) + env(safe-area-inset-bottom)); display:none; gap:8px; padding:8px 12px; background:rgba(15,16,19,.96); }
   #typeRow.open { display:flex; } #typeRow input { flex:1; }
   .cap.gloss { font-size:14px; color:#E9C46A; } .cap.gloss:empty { display:none; } .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
   #controls { position:fixed; z-index:10; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
   #controls .rbtn { width:58px; height:58px; padding:0; font-size:13px; font-weight:600; background:rgba(38,39,45,.88); }
   #controls #call { background:#1F7A3A; font-size:19px; font-weight:700; padding:16px 34px; } #controls #call.end { background:var(--red); width:58px; height:58px; padding:0; font-size:13px; }
-  body:not(.incall) #mic, body:not(.incall) #say, body:not(.incall) #help { display:none; }
-  #card { position:absolute; z-index:4; left:50%; transform:translateX(-50%); bottom:calc(112px + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 440px); max-height:60%; overflow:auto; background:rgba(15,16,19,.93); border-radius:18px; padding:16px 18px; }
+  body:not(.incall) #mic, body:not(.incall) #say, body:not(.incall) #help, body:not(.incall) #slower, body:not(.incall) #helpBox { display:none; }
+  @media (max-width:440px) { #controls { gap:min(12px, 2.4vw); padding-left:8px; padding-right:8px; } }
+  :root { --dock:164px; }
+  #dial { position:fixed; z-index:10; left:50%; transform:translateX(-50%); bottom:calc(94px + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 350px); padding:6px 14px 0; border-radius:16px; background:rgba(15,16,19,.62); } #dial label { display:block; margin:0; text-align:center; font-size:13px; color:#E9E5DA; text-shadow:0 1px 3px #000; } #dial b { font-weight:600; color:var(--gold); }
+  #diff { width:100%; height:34px; margin:0; padding:0; border:0; background:none; accent-color:var(--gold); cursor:pointer; touch-action:none; } #diff:focus-visible { outline:3px solid var(--gold); outline-offset:0; border-radius:8px; }
+  @media (min-width:760px) { :root { --dock:112px; } #dial { left:12px; transform:none; bottom:calc(16px + env(safe-area-inset-bottom)); width:min(238px, calc(50% - 184px)); } #dial label { text-align:left; } }
+  #helpBox { position:fixed; z-index:11; left:50%; transform:translateX(-50%); bottom:calc(var(--dock) + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 440px); display:grid; grid-template-columns:1fr 1fr; gap:8px; background:rgba(15,16,19,.94); border-radius:18px; padding:14px; } #helpBox p { grid-column:1/-1; margin:0 0 4px; font-size:15px; line-height:1.5; } #helpBox button { padding:14px 8px; }
+  #card { position:absolute; z-index:4; left:50%; transform:translateX(-50%); bottom:calc(var(--dock) + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 440px); max-height:60%; overflow:auto; background:rgba(15,16,19,.93); border-radius:18px; padding:16px 18px; }
   #card h2 { font-size:19px; margin:0 0 6px; } #card p { margin:6px 0; } #card s { color:#B5B1A6; } #card b { font-size:18px; } #card small { color:#B5B1A6; display:block; font-size:14px; } #card a { color:var(--gold); display:inline-block; padding:10px 0; }
   [hidden] { display:none !important; }
   button { font:inherit; border:0; border-radius:999px; padding:12px 18px; background:#26272D; color:var(--fg); cursor:pointer; }
@@ -105,6 +111,8 @@
       <div><label for="turns">Turn-taking</label>
         <select id="turns"><option value="free">Just talk (Lena answers when you pause)</option><option value="tap">Tap to send</option><option value="auto">Gemini detects pauses</option></select></div>
     </div>
+    <label for="speed">How fast Lena speaks</label>
+    <select id="speed"><option value="1">Very slowly</option><option value="2">Slowly</option><option value="3">A little slower than normal</option><option value="4">Normal</option><option value="5">Like a native</option></select>
     <label class="chk"><input id="moodTool" type="checkbox" checked> Test the mood tool call (Lena reports her mood each turn)</label>
     <label for="sys">Lena's instructions</label>
     <textarea id="sys"></textarea>
@@ -125,11 +133,15 @@
 
 </div>
 
+<div id="helpBox" hidden><p>Just ask her, in English or German:<br><i>“How do you say umbrella?”</i> · <i>“Teach me words about food”</i></p>
+  <button data-ask="simpler">Say it more simply</button><button data-ask="teach">Teach me words</button><button data-ask="verbs">Practise verbs</button><button data-ask="quiz">Quiz me</button></div>
 <div id="typeRow"><input id="typeIn" placeholder="Type to Lena…" autocomplete="off" enterkeyhint="send" lang="de"><button id="typeSend">Send</button></div>
+<div id="dial"><label for="diff">Difficulty: <b id="diffName"></b></label><input id="diff" type="range" min="0" max="5" step="1" value="0"></div>
 <div id="controls">
   <button id="call">Call Lena</button>
+  <button id="slower" class="rbtn" title="Lena says it again, more slowly">Slower</button>
   <button id="mic" disabled>Talk</button>
-  <button id="help" class="rbtn" title="Lena says it more simply and suggests an answer">Help</button>
+  <button id="help" class="rbtn" aria-expanded="false" aria-controls="helpBox">Help</button>
   <button id="say" class="rbtn" disabled title="Send a typed line">Type</button>
 </div>
 
@@ -168,6 +180,14 @@ Usually end with one easy question, but not every time: sometimes share somethin
 Learners pause to think; never rush them.
 Start the call by greeting the learner briefly and warmly, like a friend picking up a video call, and ask one easy question about them.`;
 
+// What the learner can ask for in a call, in English or German.
+const HELP_RULES = `
+WHEN THE LEARNER ASKS FOR HELP, in English or German, do it at once. You are then a patient friend who helps, and short English explanations are fine even if the level rule says German only. Take one small step per turn, then wait for them.
+- TRANSLATE: they say an English word or phrase, or ask how to say something. Give the simplest everyday German, slowly, then once more in a very short sentence, and let them say it. If they ask what a German word means, give the English. Then go back to what you were talking about.
+- TEACH: they want to practise verbs, or words on a topic. Call get_words first and use its words: mostly learner_knows for practice, mostly new_words if they want new ones. If no area fits their topic, choose common, simple words yourself. If they didn't name a topic, offer two or three. Teach one word per turn: the German (nouns with der, die or das), the English, one tiny example sentence, then let them say it or use it. After about five words, quiz them on these words.
+- QUIZ: one short question per turn, then stop and wait; never give the answer in the question. Mix the kinds: English to German, German to English, and a gap to fill. For verbs, also ask for a form (for example: "ich …, gehen?"). Say straight away if it was right. If it was wrong, say kindly what is right and ask that word again later. After about six questions say how many were right and ask if they want more.
+Stop as soon as they want to stop or talk about something else, and chat normally again. The words you teach may be new, but everything you say around them stays simple.`;
+
 // ---------- settings ----------
 // Lena's word brief (your words, fresh Duolingo words, weak and strong words), saved by the app on this phone.
 function lenaBrief(){ try { const b = JSON.parse(localStorage.getItem("lena:brief") || "null"); return b && b.text ? b : null; } catch { return null; } }
@@ -175,36 +195,90 @@ const BRIEF = lenaBrief();
 setTimeout(() => { const el = $("briefNote"); if (!el) return;
   el.textContent = BRIEF ? `Lena uses your word list: ${BRIEF.words} words${BRIEF.duo ? `, ${BRIEF.duo} from Duolingo` : ""} (from the app, ${new Date(BRIEF.at).toLocaleDateString()}). The words you say go back to the app.` : "Open the Lena app once on this phone so Lena knows your words."; });
 // ---------- known words: Lena should speak with these; others get flagged ----------
-const KNOWN = new Set(); ((BRIEF && BRIEF.known) || []).forEach(w => String(w).toLowerCase().split(/\s+/).forEach(t => t && KNOWN.add(t.replace(/^(der|die|das) /, ""))));
-const BASICS = new Set("der die das den dem des ein eine einen einem einer eines ich du er sie es wir ihr mich dich mir dir ihn ihm uns euch mein meine dein deine sein seine ihre unser und oder aber nicht kein keine ja nein ist bin bist sind seid war hat habe hast haben auch so sehr noch schon zu zum zur in im an am auf mit von vom für aus bei nach was wie wo wer wann warum dann da hier gut man mal denn doch oh ah na hm toll super okay".split(" "));
-// Words Lena said that the learner doesn't know yet: [{ w, base, en }], one per base form.
-function unknownWords(text){
-  if (!KNOWN.size) return [];
-  const out = [], seen = new Set();
-  for (const tok of String(text || "").match(/[A-Za-zÄÖÜäöüß]+/g) || []) {
-    const lw = tok.toLowerCase(); if (lw.length < 2 || BASICS.has(lw) || KNOWN.has(lw)) continue;
-    const b = LabWords.baseWord(tok); if (!b) continue;   // names and English words aren't flagged
-    const k = b.w.toLowerCase(); if (KNOWN.has(k) || BASICS.has(k) || seen.has(k)) continue;
-    seen.add(k); out.push({ w: tok, base: (b.art ? b.art + " " : "") + b.w, en: b.en });
-  }
-  return out;
+// List A: words from Duolingo. List B: the learner's other words. At difficulty 0 only list A counts as known.
+const LIST_A = (BRIEF && BRIEF.duoKnown) || [], inA = new Set(LIST_A.map(w => w.toLowerCase())), LIST_B = ((BRIEF && BRIEF.known) || []).filter(w => !inA.has(String(w).toLowerCase()));
+const KNOWN = new Set(), TAUGHT = new Set();
+function setKnown(d){ KNOWN.clear();
+  [...LIST_A, ...(d > 0 || !LIST_A.length ? LIST_B : []), ...TAUGHT].forEach(w => String(w).toLowerCase().split(/\s+/).forEach(t => { if (!t) return; KNOWN.add(t); const b = LabWords.baseWord(t); if (b) KNOWN.add(b.w.toLowerCase()); })); }
+const BASICS = new Set("der die das den dem des ein eine einen einem einer eines ich du er sie es wir ihr mich dich mir dir ihn ihm uns euch mein meine dein deine sein seine ihre unser und oder aber nicht kein keine ja nein ist bin bist sind seid war hat habe hast haben auch so sehr noch schon zu zum zur in im an am auf mit von vom für aus bei nach was wie wo wer wann warum dann da hier gut man mal denn doch oh ah ach aha hey na hm toll super okay hallo tschüss lena".split(" "));
+// Every English word used in the word bank and dictionary: tells an English explanation apart from an unknown German word.
+const ENGLISH = new Set(); for (const src of [window.LENA_VOCAB, window.LENA_DICT]) String(src || "").split("\n").forEach(l => { if (l[0] !== "/" && l[0] !== "~") for (const x of (l.split("|")[1] || "").toLowerCase().match(/[a-z]{2,}/g) || []) ENGLISH.add(x); });
+"the is are was were do does did has had what how you your it its this that means mean like say said word words try again right ready let's lets please yes no not".split(" ").forEach(x => ENGLISH.add(x));
+const DETS = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|kein|keine|keinen|mein|meine|meinen|dein|deine|deinen|zum|zur|im|am|vom)$/, PREFIXES = "ab an auf aus bei ein mit nach vor weg zu zurück los fest her hin um".split(" ");
+// Lena's German words in a text: how many there are, and which aren't on the learner's list: { total, list: [{ w, base, en }] }.
+function checkWords(text){
+  const out = [], seen = new Set(), toks = String(text || "").match(/[A-Za-zÄÖÜäöüß]+/g) || [], low = toks.map(x => x.toLowerCase()); let total = 0, prevEn = false;
+  if (!KNOWN.size) return { total, list: out };
+  toks.forEach((tok, i) => {
+    const lw = low[i]; if (lw.length < 2) return;
+    if (!prevEn && (BASICS.has(lw) || KNOWN.has(lw))) { total++; return; }
+    const direct = LabWords.isWord(tok), en = ENGLISH.has(lw);
+    if (en && (prevEn ? !/^[A-ZÄÖÜ]/.test(tok) || !direct : !direct && !BASICS.has(lw))) { prevEn = true; return; }
+    prevEn = false; if (BASICS.has(lw) || KNOWN.has(lw)) { total++; return; }
+    const b = LabWords.baseWord(tok);
+    // Not in the dictionary: a name (Anna, Berlin), or a German word it doesn't have (Morgenmuffel, redlich).
+    if (!b && /^[A-ZÄÖÜ]/.test(tok) && tok.length < 9 && !DETS.test(low[i - 1] || "")) return;
+    if (b && /^[A-ZÄÖÜ]/.test(tok) && b.en.toLowerCase() === b.w.toLowerCase()) return;   // the same word in English
+    total++;
+    const k = (b ? b.w : tok).toLowerCase();
+    if (KNOWN.has(k) || BASICS.has(k) || isForm(tok, b) || PREFIXES.some(p => low.includes(p) && KNOWN.has(p + k)) || seen.has(k)) return;
+    seen.add(k); out.push({ w: tok, base: b ? (b.art ? b.art + " " : "") + b.w : tok, en: b ? b.en : "" });
+  });
+  return { total, list: out };
+}
+// "esse" is a form of the known "essen", even though the dictionary also has "die Esse". A capital inside a sentence means a noun.
+function isForm(tok, b){ const noun = /^[A-ZÄÖÜ]/.test(tok) && b && b.art; return LabWords.bases(tok).some(x => KNOWN.has(x) && (!noun || (LabWords.baseWord(x) || {}).art)); }
+const unknownWords = text => checkWords(text).list;
+// Words for a lesson: the learner's own words on the subject (weakest first) and useful new ones at their level.
+const AREAS = { verbs: "a", talking: "x", people: "p", food: "f", home: "h", city: "c", travel: "t", work: "w", shopping: "s", time: "e", nature: "n", body: "b", free_time: "v", feelings: "m", describing: "d" };
+function lessonWords(area, count){
+  const max = { preA1: 1, A1: 1, A2: 2, B1: 3 }[$("level").value] || 2, tag = AREAS[area], n = Math.max(3, Math.min(12, +count || 6)), weak = (BRIEF && BRIEF.weak) || [], rank = new Map(weak.map((w, i) => [w.toLowerCase(), i]));
+  const verb = b => /(en|ern|eln|tun|sein)$/.test(b.w) && /^to /.test(b.en), show = b => ({ de: (b.art ? b.art + " " : "") + b.w, en: b.en });
+  const bank = LabWords.bank().filter(b => area === "verbs" ? b.tag === "a" || verb(b) : tag ? b.tag === tag : b.tag !== "g"), have = b => KNOWN.has(b.w.toLowerCase());
+  const extra = area === "verbs" || !tag ? [...KNOWN].filter(w => !bank.some(b => b.w.toLowerCase() === w)).map(w => LabWords.baseWord(w)).filter(b => b && (area !== "verbs" || verb(b))) : [];
+  const at = b => rank.has(b.w.toLowerCase()) ? rank.get(b.w.toLowerCase()) : 9999;
+  return { learner_knows: [...bank.filter(have), ...extra].sort((x, y) => at(x) - at(y)).slice(0, n).map(show), new_words: bank.filter(b => !have(b) && b.lv <= max).slice(0, n).map(show) };
 }
 // A note for Lena that isn't a turn: added to the conversation without asking for a reply.
 function noteToLena(text){ if (!ws || ws.readyState !== 1) return; ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "(Note from the app, not from the learner. Do not answer it or mention it: " + text + ")" }] }], turnComplete: false } })); log("note →", text); }
-// ---------- pace: Lena speeds up when the learner keeps up and slows down when they struggle ----------
-const PACE_TEXT = { 1: "very slowly and clearly, with short pauses between phrases", 2: "a little slower than normal and very clearly", 3: "at a natural everyday pace, clearly", 4: "at a natural, lively pace, like with a friend" };
-const CONFUSED = /\b(was\??$|wie bitte|langsam(er)?|nicht verstanden|verstehe (das )?nicht|noch ?mal|nochmal|sorry|what|slow(er)?|repeat|again|don'?t (understand|know)|didn'?t (get|understand)|pardon|huh)\b/i;
-let pace = 2, fastRun = 0, slowRun = 0, lenaDoneAt = 0, talkAt = 0;
-function setPace(p, why){ p = Math.max(1, Math.min(4, p)); if (p === pace) return; pace = p; fastRun = slowRun = 0; noteToLena(`${why} From now on speak ${PACE_TEXT[pace]}.`); log("pace →", pace); renderStats(); }
+// ---------- difficulty: the bar in the call, from "only my Duolingo words" to "like a native" ----------
+const DIFF = [
+  { name: LIST_A.length ? "Only my Duolingo words" : "Only words I know", rule: `Use ONLY words from ${LIST_A.length ? "LIST A" : "WORDS THE LEARNER KNOWS"} (any form of them) and the most basic words (ich, du, und, ist, ein…). No new words at all, not even with a translation${LIST_A.length ? ", and nothing from LIST B, STRONG WORDS or WEAK WORDS that isn't in LIST A" : ""}. Before you say a word, check that it is on the list. If you can't say something with these words, say something else. Very short, simple sentences, one or two per turn.` },
+  { name: "A few new words", rule: `Use words the learner knows (${LIST_A.length ? "LIST A and LIST B" : "WORDS THE LEARNER KNOWS"}) and the most basic words. At most one new word in every three turns, taken from COMMON NEW WORDS, with its English right after it (e.g. "eine Brücke, a bridge"); none when the learner seems lost. Short, simple sentences, one or two per turn.` },
+  { name: "Common new words", rule: "Mostly words the learner knows, plus about one new word per turn. New words must be very common; take them from COMMON NEW WORDS first. Give the English after a new word when the meaning isn't clear. Short everyday sentences, one or two per turn." },
+  { name: "Everyday German", rule: "Speak simple everyday German (about B1). Any common word is fine, whether or not it is on the learner's lists; avoid rare words. Two or three sentences per turn. Explain a word only if the learner asks or seems lost, first in easy German." },
+  { name: "Fluent", rule: "Speak fluent, varied German (about B2): a wide vocabulary, longer sentences, common idioms, opinions and stories. Don't simplify unless the learner asks." },
+  { name: "Like a native", rule: "Speak exactly as you would with a German friend: full native vocabulary, idioms, colloquial words, particles (halt, eben, doch), humour. Don't simplify and don't translate unless the learner asks." },
+];
+let diff = 0;
+const diffText = () => `DIFFICULTY ${diff} of 5: ${DIFF[diff].rule}`;
+// Common words the learner hasn't met, most useful first.
+const newCommon = n => { const all = new Set([...LIST_A, ...LIST_B].map(w => String(w).toLowerCase())); return LabWords.bank().filter(b => b.tag !== "g" && b.lv <= 2 && !all.has(b.w.toLowerCase())).slice(0, n); };
+const callBrief = () => { const w = LIST_A.length ? "WORDS THE LEARNER KNOWS\nLIST A (from Duolingo): " + LIST_A.join(", ") + "\nLIST B (learned elsewhere): " + (LIST_B.join(", ") || "none") : "";
+  return BRIEF.rules.replace(/^- About 95%.*\n?/m, "") + "\n\n" + (w ? BRIEF.text.replace(/^WORDS THE LEARNER KNOWS:.*$/m, () => w) : BRIEF.text).replace(/\n?^GOOD NEXT NEW WORDS.*$/m, "") + "\nCOMMON NEW WORDS (only for difficulty 1 and up, or when the learner asks to learn new words): " + newCommon(40).map(b => (b.art ? b.art + " " : "") + b.w + " = " + b.en).join("; "); };
+function showDiff(d){ $("diffName").textContent = DIFF[d].name; $("diff").setAttribute("aria-valuetext", DIFF[d].name); }
+function setDiff(d, byHand){ diff = Math.max(0, Math.min(5, Math.round(+d) || 0)); $("diff").value = diff; showDiff(diff); setKnown(diff);
+  if (!byHand) return;
+  delete saved.pace; saved.diff = diff; pace = startPace(); slowRun = 0; mix.since = 9; $("speed").value = pace; saveCfg(); renderStats();   // her speed follows the bar until it is changed by hand
+  noteToLena("The learner changed the difficulty. This replaces every earlier rule about words, sentence length and level. " + diffText() + " Speak " + PACE_TEXT[pace] + "."); }
+// ---------- pace: Lena starts slowly, slows down when the learner struggles, and speeds up only when asked ----------
+const PACE_TEXT = { 1: "very, very slowly, almost word by word, with a clear pause after every phrase", 2: "slowly and very clearly, like to someone who has just started learning, with short pauses between phrases", 3: "a little slower than normal and clearly", 4: "at a natural everyday pace, clearly", 5: "at full natural speed, as Germans speak to each other" };
+const VOICE_SPEED = { 1: .76, 2: .86, 3: .94, 4: 1, 5: 1 };   // the phone also stretches her voice (the pitch stays the same)
+const startPace = () => +saved.pace || (diff > 2 ? diff : { preA1: 1, A1: 1 }[$("level").value] || 2);
+const CONFUSED = /\b(was\??$|wie bitte|nicht verstanden|verstehe (das )?nicht|noch ?mal|nochmal|repeat|again|don'?t (understand|know)|didn'?t (get|understand)|pardon|huh)\b|^(sorry|what)\W*$/i;
+const SLOWER = /\b(langsam(er)?|slow(er|ly)?|slow down|too fast|zu schnell)\b/i, FASTER = /\b(schneller|faster|speed up|zu langsam|too slow)\b/i;
+let pace = 2, slowRun = 0, lenaDoneAt = 0, talkAt = 0;
+function setPace(p, why, keep){ p = Math.max(1, Math.min(5, p)); if (keep) { saved.pace = p; $("speed").value = p; saveCfg(); } if (p === pace) return; pace = p; slowRun = 0; if (why) noteToLena(`${why} From now on speak ${PACE_TEXT[pace]}.`); log("pace →", pace); renderStats(); }
 // Called after each of the learner's turns with what they said and how long they spoke.
 function judgePace(text, talkSec, waitSec){
   const words = (String(text).match(/[A-Za-zÄÖÜäöüß']+/g) || []).length;
   if (!words) return;
+  if (words <= 6 && FASTER.test(text)) return setPace(pace + 1, "The learner asks you to speak a little faster.", true);
+  if (words <= 6 && SLOWER.test(text)) return setPace(pace - 1, "The learner asks you to speak more slowly.", true);
   if (CONFUSED.test(text)) return setPace(pace - 1, "The learner did not understand.");
   const wps = talkSec > 0.5 ? words / talkSec : 0;
-  if (wps && words >= 4 && wps >= 2.2) { fastRun++; slowRun = 0; } else if ((wps && words >= 2 && wps < 1.1) || waitSec > 12) { slowRun++; fastRun = 0; } else { fastRun = 0; slowRun = Math.max(0, slowRun - 1); }
-  if (fastRun >= 2) setPace(pace + 1, "The learner answers quickly and fluently.");
-  else if (slowRun >= 2) setPace(pace - 1, "The learner is answering slowly and seems to need more time.");
+  if ((wps && words >= 2 && wps < 1.1) || waitSec > 12) { slowRun++; } else { slowRun = Math.max(0, slowRun - 1); }
+  if (slowRun >= 2) setPace(pace - 1, "The learner is answering slowly and seems to need more time.");
 }
 const TOPIC = new URLSearchParams(location.search).get("topic") || "";
 // Your words from a call wait here; the app counts them (and saves taught words) next time it opens.
@@ -224,7 +298,9 @@ $("moodTool").checked = saved.moodTool !== false;
 // A saved prompt is kept only if it was edited by hand; default prompts are rebuilt so level changes and updates apply.
 const isDefaultSys = s => !s || /^You are Lena, a German conversation partner in a video call/.test(s);
 $("sys").value = isDefaultSys(saved.sys) ? DEFAULT_SYS($("level").value) : saved.sys;
-$("level").onchange = () => { saved.levelManual = true; $("sys").value = DEFAULT_SYS($("level").value); };
+$("level").onchange = () => { saved.levelManual = true; $("speed").value = startPace(); $("sys").value = DEFAULT_SYS($("level").value); };
+setDiff(saved.diff || 0); $("diff").oninput = () => showDiff(+$("diff").value); $("diff").onchange = () => setDiff($("diff").value, true);
+$("speed").value = startPace(); $("speed").onchange = () => setPace(+$("speed").value, "The learner changed your speed.", true);
 $("turns").onchange = () => { saved.turnsManual = true; };
 function saveCfg(){ Object.assign(saved, { levelManual: !!saved.levelManual, key: $("key").value.trim(), model: $("model").value, voice: $("voice").value, level: $("level").value, turns: $("turns").value, moodTool: $("moodTool").checked, sys: $("sys").value === DEFAULT_SYS($("level").value) ? "" : $("sys").value }); localStorage.setItem("voicetest:cfg", JSON.stringify(saved)); }
 if (!(saved.key || lenaKey())) { $("setupBox").open = true; setTimeout(() => openPanel(true)); }
@@ -241,7 +317,7 @@ function renderStats(){
   const cost = S.inSec / 60 * PRICE.inPerMin + S.outSec / 60 * PRICE.outPerMin;
   $("stats").textContent =
     `Model ${$("model").value} · voice ${$("voice").value} · ${{ tap: "tap to send", free: "just talk", auto: "Gemini detects pauses" }[$("turns").value]}\n` +
-    `Calls ${S.calls} · turns ${S.turns.length} · pace ${pace} of 4\n` +
+    `Calls ${S.calls} · turns ${S.turns.length} · difficulty ${diff} · pace ${pace} of 5\n` +
     `Reply starts after you finish: median ${lat.length ? (median(lat) / 1000).toFixed(2) + " s" : "–"}, worst ${lat.length ? (Math.max(...lat) / 1000).toFixed(2) + " s" : "–"}\n` +
     `Audio: you ${S.inSec.toFixed(0)} s, Lena ${S.outSec.toFixed(0)} s → about $${cost.toFixed(3)} on the paid tier\n` +
     ($("moodTool").checked ? `Mood tool: ${S.tool.got} reports in ${S.tool.asked} Lena turns\n` : "") +
@@ -258,15 +334,41 @@ function ensureAudio(){
   return ac;
 }
 function b64ToBytes(b64){ const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+// Plays speech slower without making it deeper (WSOLA): short overlapping pieces, each laid where it best continues the last one.
+function makeStretch(){
+  const H = 480, R = 240; let buf = new Float32Array(0), pos = 0, tail = null;
+  const find = a => { let best = -9, at = a; const score = d => { let s = 0, e = 1e-6; for (let i = 0; i < H; i += 3) { const v = buf[d + i]; s += v * tail[i]; e += v * v; } return s / Math.sqrt(e); };
+    for (let d = Math.max(0, a - R); d <= a + R; d += 4) { const s = score(d); if (s > best) { best = s; at = d; } } const c = at; for (let d = Math.max(0, c - 3); d <= c + 3; d++) { const s = score(d); if (s > best) { best = s; at = d; } } return at; };
+  return {
+    clear(){ buf = new Float32Array(0); pos = 0; tail = null; },
+    push(x, speed){
+      if (speed >= .99 && !tail && !buf.length) return x;
+      const nb = new Float32Array(buf.length + x.length); nb.set(buf); nb.set(x, buf.length); buf = nb; const out = [];
+      while (Math.round(pos) + R + 3 + 2 * H <= buf.length) {
+        const a = Math.round(pos), d = tail ? find(a) : a;
+        for (let i = 0; i < H; i++) { const k = i / H; out.push(tail ? tail[i] * (1 - k) + buf[d + i] * k : buf[d + i]); }
+        tail = buf.slice(d + H, d + 2 * H); pos += H * speed;
+      }
+      const drop = Math.max(0, Math.round(pos) - R - 3); if (drop) { buf = buf.slice(drop); pos -= drop; }
+      return Float32Array.from(out);
+    },
+    end(){ if (!tail && !buf.length) return buf; const a = Math.min(Math.round(pos), buf.length), rest = buf.slice(a), t = tail; if (t) for (let i = 0; i < Math.min(H, rest.length); i++) { const k = i / H; rest[i] = t[i] * (1 - k) + rest[i] * k; } this.clear(); return rest; },
+  };
+}
+const stretch = makeStretch(); let outRate = 24000;
 function playPcm(b64, rate){
-  const bytes = b64ToBytes(b64), n = bytes.length >> 1, dv = new DataView(bytes.buffer);
-  const buf = ac.createBuffer(1, n, rate), ch = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+  const bytes = b64ToBytes(b64), n = bytes.length >> 1, dv = new DataView(bytes.buffer), x = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = dv.getInt16(i * 2, true) / 32768;
+  S.outSec += n / rate; outRate = rate; playFloats(stretch.push(x, VOICE_SPEED[pace] || 1), rate);
+}
+function playFloats(x, rate){
+  if (!x.length) return;
+  const buf = ac.createBuffer(1, x.length, rate); buf.getChannelData(0).set(x);
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(outAnalyser);
   const at = Math.max(ac.currentTime + 0.03, playHead); src.start(at); playHead = at + buf.duration;
-  S.outSec += buf.duration; playing.push(src); src.onended = () => { playing = playing.filter(x => x !== src); if (!playing.length) lenaDoneAt = performance.now(); if (!playing.length && state === "speaking") setState("waiting"); };
+  playing.push(src); src.onended = () => { playing = playing.filter(x => x !== src); if (!playing.length) lenaDoneAt = performance.now(); if (!playing.length && state === "speaking") setState("waiting"); };
 }
-function stopPlayback(){ for (const s of playing) try { s.stop(); } catch {} playing = []; playHead = 0; }
+function stopPlayback(){ for (const s of playing) try { s.stop(); } catch {} playing = []; playHead = 0; stretch.clear(); }
 
 // ---------- audio in (mic → 16 kHz PCM16) ----------
 let mic = null, micNode = null, micSrc = null, micAnalyser = null, sending = false;
@@ -296,7 +398,7 @@ function sendAudio(data){
 }
 // "Just talk": the phone hears when the learner starts and when they have finished, so nobody taps between turns.
 // The mic only counts while Lena is quiet (she can't hear herself). Slower learners get a longer pause before she answers.
-const PAUSE_MS = { 1: 2200, 2: 1800, 3: 1400, 4: 1100 }, MAX_TURN_MS = 45000;
+const PAUSE_MS = { 1: 2200, 2: 1800, 3: 1400, 4: 1100, 5: 1000 }, MAX_TURN_MS = 45000;
 let armed = false, paused = false, floor = .004, before = [], loudRun = 0, quietMs = 0, turnMs = 0, voiceMs = 0;
 function arm(on){ armed = on; before = []; loudRun = quietMs = turnMs = voiceMs = 0; }
 function onChunk(data){
@@ -407,35 +509,40 @@ let callStart = 0; setInterval(() => { if (!callStart) return; const s = Math.fl
 // Google closes every connection after about ten minutes. The call then carries on over a new one, without the learner doing anything.
 let back = false, retries = 0, moveOn = false, wake = null, callFixes = [], said = [];
 let ws = null, resumeHandle = null, newTurnText = true, lenaTurnHasMood = false;
+// The level's rules fit the low end of the bar; higher up, the difficulty rule says how to speak.
+const sysText = () => { const lv = $("level").value, own = LEVEL_RULES[lv] || ""; return $("sys").value.replace(own, () => diff > 1 ? "" : lv === "B1" ? LEVEL_RULES.A2 : own); };
 function setupMsg(){
   const tap = $("turns").value !== "auto";
   const setup = {
     model: "models/" + $("model").value,
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } }, languageCode: "de-DE" } },
-    systemInstruction: { parts: [{ text: (BRIEF ? "MOST IMPORTANT RULE: speak almost only with words from WORDS THE LEARNER KNOWS (listed below) plus the most basic words (ich, du, und, ist, ein…). A short simple sentence with known words is always better than a natural one with unknown words. If you really need another word, use at most one per turn and say its English right after it (e.g. \"eine Brücke, a bridge\").\n\n" : "") + $("sys").value
+    systemInstruction: { parts: [{ text: (BRIEF || diff > 1 ? "MOST IMPORTANT RULE, stricter than anything below except when the learner asks for help. " + diffText() + "\n\n" : "") + sysText()
       + `\nPACE: speak ${PACE_TEXT[pace]}. During the call the app may send a note asking you to change pace or vocabulary; follow it silently.`
-      + lastTalkText()
+      + HELP_RULES + lastTalkText()
       + (TOPIC ? `\nTOPIC: after greeting, bring up this topic naturally: ${TOPIC}.` : "")
-      + (BRIEF ? "\n\n" + BRIEF.rules + "\n\n" + BRIEF.text + "\n\nREMEMBER: known words only; any other word gets its English right after it." : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said" + (BRIEF ? ", any real mistake in their last message (fix), the listed words they used wrongly (wrong), and the German words you are about to give them for English words they used (taught)" : "") + ". Never mention the tool." : "") }] },
+      + (BRIEF ? "\n\n" + callBrief() + "\n\nREMEMBER: " + (diff < 2 ? "short sentences, slowly, known words only." : "keep to the difficulty at the top.") : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said and what you are doing (doing)" + (BRIEF ? ", any real mistake in their last message (fix), the listed words they used wrongly (wrong), the German words you are about to teach them or give them for English words they used (taught), and in a quiz whether their answer was right (quiz)" : "") + ". Never mention the tool." : "") }] },
     inputAudioTranscription: {}, outputAudioTranscription: {},
     contextWindowCompression: { slidingWindow: {} },
     sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
   };
   if (tap) setup.realtimeInputConfig = { automaticActivityDetection: { disabled: true } };
   else setup.realtimeInputConfig = { automaticActivityDetection: { silenceDurationMs: 1200 } };
-  const props = { mood: { type: "STRING", enum: MOODS } };
+  const props = { mood: { type: "STRING", enum: MOODS }, doing: { type: "STRING", enum: ["chat", "translate", "teach", "quiz"], description: "What this reply is: normal conversation, or help the learner asked for." } };
   if (BRIEF) Object.assign(props, {
     wrong: { type: "ARRAY", items: { type: "STRING" }, description: "Words from WORDS THE LEARNER KNOWS that the learner used wrongly in their last message (dictionary form). Usually empty." },
     fix: { type: "OBJECT", properties: { you: { type: "STRING" }, better: { type: "STRING" }, why: { type: "STRING" } }, description: "Only if the learner's last message had a real German mistake: what they said, the corrected sentence, and a very short English reason. Otherwise leave it out." },
-    taught: { type: "ARRAY", items: { type: "OBJECT", properties: { de: { type: "STRING" }, en: { type: "STRING" } } }, description: "German words (dictionary form, no article) you give in this reply for English words the learner used. Usually empty." } });
-  if ($("moodTool").checked) setup.tools = [{ functionDeclarations: [{ name: "set_mood", description: "Set Lena's facial expression for this reply" + (BRIEF ? " and report the learner's words" : "") + ".", parameters: { type: "OBJECT", properties: props, required: ["mood"] } }] }];
+    taught: { type: "ARRAY", items: { type: "OBJECT", properties: { de: { type: "STRING" }, en: { type: "STRING" } } }, description: "German words (dictionary form, no article) you teach in this reply, or give for English words the learner used. Usually empty." },
+    quiz: { type: "OBJECT", properties: { word: { type: "STRING" }, right: { type: "BOOLEAN" } }, description: "Only in a quiz, when the learner has just answered: the German word asked for (dictionary form, no article) and whether the answer was right." } });
+  const getWords = { name: "get_words", description: "Gives words from the learner's own list and good new words, for teaching or a quiz. Call it before you teach or quiz.", parameters: { type: "OBJECT", properties: { area: { type: "STRING", enum: [...Object.keys(AREAS), "any"], description: "The closest subject; any if none fits." }, count: { type: "INTEGER" } }, required: ["area"] } };
+  setup.tools = [{ functionDeclarations: [getWords] }];
+  if ($("moodTool").checked) setup.tools = [{ functionDeclarations: [getWords, { name: "set_mood", description: "Set Lena's facial expression for this reply" + (BRIEF ? " and report the learner's words" : "") + ".", parameters: { type: "OBJECT", properties: props, required: ["mood"] } }] }];
   return { setup };
 }
 let starting = false;
 async function startCall(){ if (starting) return; starting = true; try { await openCallNow(); } finally { starting = false; } }
 async function openCallNow(){
   hideCard(); back = false; retries = 0; moveOn = false; paused = false; callFixes = []; said = []; youLine = lenaLine = ""; showCaps(); showGloss([]);
-  pace = { preA1: 1, A1: 1, A2: 2, B1: 3 }[$("level").value] || 2; fastRun = slowRun = 0;
+  pace = startPace(); slowRun = 0; mix = { total: 0, fresh: new Map(), since: 9 }; quiz = []; stretch.clear();
   saveCfg();
   const key = isClaudeKey(saved.key || "") ? "" : saved.key || lenaKey();
   if (!key) { openPanel(true); $("setupBox").open = true; $("key").focus(); return; }
@@ -499,7 +606,10 @@ function hideCard(){ $("card").hidden = true; }
 // After a call: up to three things to say better.
 function callCard(sec, turns){
   const list = callFixes.slice(-3), min = Math.max(1, Math.round(sec / 60));
-  showCard("Bis bald!", `<p>${min} minute${min === 1 ? "" : "s"} in German, ${turns} answer${turns === 1 ? "" : "s"}.</p>` + (list.length ? "<p>Say " + (list.length === 1 ? "this" : "these") + " out loud once:</p>" + list.map(f => `<p>${f.you ? "<s>" + esc2(f.you) + "</s><br>" : ""}<b lang="de">${esc2(f.better)}</b>${f.why ? "<small>" + esc2(f.why) + "</small>" : ""}</p>`).join("") : "") + '<a href="../" onclick="return goBack()">Back to Lena</a>');
+  const fresh = [...mix.fresh.values()], off = fresh.reduce((a, x) => a + x.n, 0), good = quiz.filter(x => x.right).length, miss = [...new Set(quiz.filter(x => !x.right).map(x => x.word))];
+  const words = mix.total >= 20 ? `<p><b>${Math.round(100 * Math.max(0, mix.total - off) / mix.total)}%</b> of Lena's words were ${diff === 0 && LIST_A.length ? "from your Duolingo words" : "on your list"}.${fresh.length ? `<small>New: ${fresh.slice(0, 8).map(x => esc2(x.base) + (x.en ? " = " + esc2(x.en) : "")).join(", ")}${fresh.length > 8 ? " and " + (fresh.length - 8) + " more" : ""}</small>` : ""}</p>` : "";
+  const test = quiz.length ? `<p>Quiz: <b>${good} of ${quiz.length}</b> right.${miss.length ? `<small>Coming back soon: ${miss.map(esc2).join(", ")}</small>` : ""}</p>` : "";
+  showCard("Bis bald!", `<p>${min} minute${min === 1 ? "" : "s"} in German, ${turns} answer${turns === 1 ? "" : "s"}.</p>` + words + test + (list.length ? "<p>Say " + (list.length === 1 ? "this" : "these") + " out loud once:</p>" + list.map(f => `<p>${f.you ? "<s>" + esc2(f.you) + "</s><br>" : ""}<b lang="de">${esc2(f.better)}</b>${f.why ? "<small>" + esc2(f.why) + "</small>" : ""}</p>`).join("") : "") + '<a href="../" onclick="return goBack()">Back to Lena</a>');
 }
 // The last lines of a call stay on this phone, so Lena can pick up where you left off next time.
 function lastTalkText(){ try { const t = JSON.parse(localStorage.getItem("lena:lastTalk") || "null"); return t && t.lines && t.lines.length ? "\nLAST TIME you two talked (" + new Date(t.at).toDateString() + "), it ended like this: " + t.lines.join(" / ") + "\nIf it fits, ask about something from it, like a friend who remembers. Don't repeat the same conversation." : ""; } catch { return ""; } }
@@ -507,7 +617,7 @@ function saveLastTalk(){ if (said.filter(x => x.startsWith("Learner")).length < 
 // Counts what the learner said in the turn that just ended (or was interrupted).
 let replying = false;
 function closeTurn(){
-  if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) { LabWords.count(turn.youText, "n"); queueCallWords({ text: turn.youText, wrong: turn.wrong || [], taught: turn.taught || [], fixes: turn.fix ? [{ you: turn.fix.you || turn.youText, better: turn.fix.better, why: turn.fix.why }] : [] }); callTurns++; } }
+  if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; const got = [turn.wrong, turn.taught, turn.right].some(x => x && x.length); if (turn.youText || got) queueCallWords({ text: turn.youText || "", wrong: turn.wrong || [], taught: turn.taught || [], right: turn.right || [], fixes: turn.fix ? [{ you: turn.fix.you || turn.youText, better: turn.fix.better, why: turn.fix.why }] : [] }); if (turn.youText) { LabWords.count(turn.youText, "n"); callTurns++; } }
   if (turn && turn.youText) said.push("Learner: " + turn.youText.trim()); if (turn && turn.fix) callFixes.push({ ...turn.fix, you: turn.fix.you || turn.youText });
   if (turn && turn.youText) judgePace(turn.youText, turn.talkSec || 0, turn.waitSec || 0);
   turn = null; lenaTurnHasMood = false;
@@ -534,21 +644,36 @@ function onServerContent(c){
   }
   if (c.turnComplete) {
     log("turn complete");
+    const doing = turn && turn.doing || "chat", taughtNow = turn && turn.taught || [];
     replying = false; if (state !== "listening") closeTurn();
     if (lenaLine) said.push("Lena: " + lenaLine.trim()); retries = 0;
-    const unk = unknownWords(lenaLine); showGloss(unk);
-    if (unk.length >= 2) noteToLena(`In your last reply these words are not on the learner's list: ${unk.map(x => x.base).join(", ")}. Use known words; give the English right after any new word.`);
+    playFloats(stretch.end(), outRate); checkReply(doing, taughtNow);
     newTurnText = true;
     if (!playing.length && state !== "listening") setState("waiting");
   }
 }
+// How many of Lena's words were on the learner's list. Taught words are meant to be new; one stray word is enough for a reminder.
+let mix = { total: 0, fresh: new Map(), since: 9 }, quiz = [];
+function checkReply(doing, taught){
+  taught.forEach(x => { const w = String(x.de).toLowerCase().replace(/^(der|die|das) /, ""); TAUGHT.add(w); KNOWN.add(w); });
+  const { total, list } = checkWords(lenaLine); showGloss(list.slice(0, 4));
+  if (doing !== "chat") return;
+  mix.total += total; list.forEach(x => mix.fresh.set(x.base, { ...x, n: ((mix.fresh.get(x.base) || {}).n || 0) + 1 }));
+  const over = diff === 0 ? list.length > 0 : diff === 1 ? list.length > 1 || list.length && mix.since < 3 : diff === 2 && list.length > 2;
+  if (over) noteToLena(`Not on the learner's list: ${list.map(x => x.base).join(", ")}. That is too much for this difficulty. ${DIFF[diff].rule}`);
+  if (list.length) mix.since = 0;
+  mix.since++;
+}
 function onToolCall(tc){
   const responses = [];
   for (const f of tc.functionCalls || []) {
+    if (f.name === "get_words") { const w = lessonWords((f.args || {}).area, (f.args || {}).count); if (turn && !turn.doing) turn.doing = "teach"; log("get_words →", (f.args || {}).area, w.learner_knows.length + "+" + w.new_words.length); responses.push({ id: f.id, name: f.name, response: w }); continue; }
     if (f.name === "set_mood") { const a = f.args || {}, mood = a.mood; $("mood").textContent = mood ? "mood: " + mood : ""; Lena.mood(mood); lenaTurnHasMood = true; log("mood →", mood);
       const wrong = Array.isArray(a.wrong) ? a.wrong.map(String) : [], taught = Array.isArray(a.taught) ? a.taught.filter(x => x && x.de) : [];
       if (wrong.length) log("wrong →", wrong.join(", ")); if (taught.length) log("taught →", taught.map(x => x.de + " = " + (x.en || "")).join(", "));
       const fix = a.fix && a.fix.better ? { you: String(a.fix.you || ""), better: String(a.fix.better), why: String(a.fix.why || "") } : null; if (fix) log("fix →", fix.better);
+      const q = a.quiz && a.quiz.word ? { word: String(a.quiz.word).replace(/^(der|die|das) /i, ""), right: !!a.quiz.right } : null; if (q) { quiz.push(q); if (!q.right) wrong.push(q.word); else if (turn) (turn.right = turn.right || []).push(q.word); }
+      if (turn && a.doing) turn.doing = String(a.doing);
       if (turn) { if (fix) turn.fix = fix; turn.wrong = (turn.wrong || []).concat(wrong); turn.taught = (turn.taught || []).concat(taught); } else if (wrong.length || taught.length) queueCallWords({ text: "", wrong, taught }); }
     responses.push({ id: f.id, name: f.name, response: { result: "ok" } });
   }
@@ -577,11 +702,21 @@ function toggleType(){ const r = $("typeRow"); r.classList.toggle("open"); if (r
 function sendTyped(){ const t = $("typeIn").value.trim(); $("typeIn").value = ""; if (t) typeLine(t); }
 $("typeSend").onclick = sendTyped; $("typeIn").onkeydown = e => { if (e.key === "Enter") sendTyped(); };
 function goFull(){ const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); }
-function askHelp(){
-  if (!ws || ws.readyState !== 1 || state === "ringing" || state === "thinking" || sending) return;
-  closeTurn(); stopPlayback(); arm(false); replying = true; turn = { sentAt: performance.now() };
-  ws.send(JSON.stringify({ realtimeInput: { text: "(The learner is stuck. Say your last sentence again more simply and slowly, give the English in a few words, then offer one short German answer they could say.)" } })); setState("thinking");
+// Asks Lena for something with a tap. Saying it works just as well.
+function ask(text){
+  if (!ws || ws.readyState !== 1 || state === "ringing" || state === "thinking" || sending) return false;
+  closeTurn(); stopPlayback(); arm(false); paused = false; replying = true; turn = { sentAt: performance.now() };
+  ws.send(JSON.stringify({ realtimeInput: { text } })); setState("thinking"); return true;
 }
+const ASKS = {
+  simpler: "(The learner is stuck. Say your last sentence again more simply and slowly, give the English in a few words, then offer one short German answer they could say.)",
+  teach: "(The learner tapped: teach me some words. Ask in one short sentence which topic they want and offer three easy ones.)",
+  verbs: "(The learner tapped: practise verbs. Call get_words with area verbs, then start with the first verb.)",
+  quiz: "(The learner tapped: quiz me. Call get_words with area any, then ask the first question about a word they know.)",
+};
+function openHelp(on){ $("helpBox").hidden = !on; $("help").setAttribute("aria-expanded", on); }
+function slower(){ const lowest = pace === 1; setPace(pace - 1, sending || state === "thinking" ? "The learner asks you to speak more slowly." : "", true);
+  ask(`(The learner asks you to speak more slowly. Say your last sentence again ${PACE_TEXT[pace]}${lowest ? ", in fewer and easier words" : ""}. From now on always speak like this.)`); }
 function typeLine(t){
   if (!t || !ws || ws.readyState !== 1 || sending) return;
   closeTurn(); stopPlayback(); arm(false); replying = true; youLine = t; showCaps(); turn = { sentAt: performance.now(), youText: t };
@@ -593,6 +728,7 @@ function recordCall(){ if (!callStart) return; const sec = Math.round((Date.now(
 addEventListener("pagehide", recordCall);
 function endCall(fromClose){
   closeTurn(); replying = false;
+  openHelp(false);
   const sec = callStart ? (Date.now() - callStart) / 1000 : 0, turns = callTurns, had = callStart; arm(false); back = false; saveLastTalk();
   recordCall();
   const sock = ws; ws = null; if (sock && !fromClose) { try { sock.close(1000); } catch {} }
@@ -601,7 +737,8 @@ function endCall(fromClose){
   setState("idle"); renderStats(); if (had && !fromClose) callCard(sec, turns);
 }
 $("call").onclick = () => { if (document.body.classList.contains("incall")) return endCall(false); goFull(); startCall(); };
-$("help").onclick = askHelp;
+$("help").onclick = () => openHelp($("helpBox").hidden); $("slower").onclick = slower;
+$("helpBox").onclick = e => { const b = e.target.closest("button"); if (!b) return; openHelp(false); if (b.dataset.ask) ask(ASKS[b.dataset.ask]); };
 // Opened from Lena's home button: the call starts by itself. The first tap hides the browser's bars.
 if (new URLSearchParams(location.search).get("call") === "1") { const q = new URLSearchParams(location.search); q.delete("call"); try { history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "")); } catch {}
   addEventListener("pointerup", goFull, { once: true }); if (saved.key || lenaKey()) startCall(); }

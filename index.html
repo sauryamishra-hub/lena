@@ -757,7 +757,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.16";
+const VERSION = "2.7.17";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -2239,6 +2239,10 @@ function setDuoPos(sec, u){
   d.words = want.size; persist("duo"); saveBrief();
   return add.length;
 }
+// Every word met on Duolingo so far: all units up to the current one, plus words added from its word list.
+function duoKnown(){ const d = duo(), out = new Map(), add = w => { w = String(w || "").replace(/^(der|die|das) /i, "").trim(); if (w && !out.has(w.toLowerCase())) out.set(w.toLowerCase(), w); };
+  if (d.at && duoCourse()) for (let i = 1; i <= d.at; i++) duoUnitWords(i).forEach(x => add(x[0]));
+  d.auto.forEach(add); d.list.forEach(x => add(x.w)); return [...out.values()]; }
 const duoFreshSet = () => new Set(duoFresh().map(w => w.toLowerCase()));
 // Adds words in learning order (oldest first; pass newestFirst for lists that show the newest at the top).
 // Words already in the sequence keep their place. Returns how many were new.
@@ -2281,7 +2285,7 @@ function briefText(withTopic){
   return lines.join("\n");
 }
 // The video call (labs page) reads this from the phone's storage.
-function saveBrief(){ try { store.set("brief", { at: Date.now(), level: S.level, words: allWords().length, duo: duo().at ? duo().words || 0 : duo().list.length, unit: duo().unit || "", known: allWords(), rules: BRIEF_RULES, text: briefText(false) }); } catch {} }
+function saveBrief(){ try { store.set("brief", { at: Date.now(), level: S.level, words: allWords().length, duo: duo().at ? duo().words || 0 : duo().list.length, unit: duo().unit || "", known: allWords(), duoKnown: duoKnown(), weak: allWords().map(w => [w, weakScore(w)]).sort((a, b) => b[1] - a[1]).slice(0, 300).map(x => x[0]), rules: BRIEF_RULES, text: briefText(false) }); } catch {} }
 // Words the learner said in a video call wait in the phone's storage until the app is opened again.
 function applyCallWords(){
   const q = store.get("callWords", null); if (!Array.isArray(q) || !q.length) return 0;
@@ -2294,6 +2298,7 @@ function applyCallWords(){
       if (!w || used.has(w)) continue; used.add(w); bump(w, "s"); bump(w, wrong.has(w.toLowerCase()) ? "x" : "c"); n++;
     }
     (item.wrong || []).forEach(x => { const w = entryFor(x); if (w && !used.has(w)) { bump(w, "s"); bump(w, "x"); n++; } });
+    (item.right || []).forEach(x => { const w = entryFor(x); if (w && !used.has(w)) { bump(w, "s"); bump(w, "c"); n++; } });   // answered right in a quiz
     learnTaught(item.taught, true);
     noteInterest([...used]);
     if (Array.isArray(item.fixes) && item.fixes.length) { S.mistakes = [...item.fixes.filter(f => f && f.better).map(f => ({ you: String(f.you || ""), better: String(f.better), why: String(f.why || ""), at: today() })), ...S.mistakes].slice(0, 200); persist("mistakes"); }
