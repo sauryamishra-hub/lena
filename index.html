@@ -67,7 +67,7 @@ p.lead{color:var(--muted);margin:0 0 16px}
 
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding-block:24px}
 .center .sub-en{color:var(--muted);margin:0}
-.gate-logo{width:120px;height:120px;border-radius:32px;background:#fff}
+.gate-logo{width:120px;height:120px;border-radius:32px;background:#2F7A4B}
 .gbtn{display:flex;align-items:center;gap:10px;background:var(--surface);color:var(--ink);border:0;padding:12px 20px;font-weight:600;font-size:16px;border-radius:var(--pill);min-height:56px}
 
 /* advanced home */
@@ -677,7 +677,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.8.1";
+const VERSION = "2.8.2";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -2029,7 +2029,8 @@ function widgetWords(){
 }
 function widgetPayload(){
   const h = heatCounts();
-  return JSON.stringify({ v: 3, day: today(), level: S.level, heat: h, warm: h.warm + h.hot, total: allWords().length, sessions: S.sessions, words: widgetWords() });
+  // streak + last practice day: the widget shows "4 days in a row" and drops it by itself when the streak is over
+  return JSON.stringify({ v: 3, day: today(), level: S.level, streak: streak(), last: [...S.days].sort().pop() || "", heat: h, warm: h.warm + h.hot, total: allWords().length, sessions: S.sessions, words: widgetWords() });
 }
 function sendWidget(){
   if (widgetPort) { try { widgetPort.postMessage(widgetPayload()); } catch {} }
@@ -2039,6 +2040,12 @@ function sendWidget(){
    and the 20 words of the day, nothing else — to widgets/{code} in the account database. The code is made by the app on
    the phone (secret, unguessable) and passed in as wt=. Every phone's code is kept in the account, so progress made on
    any device reaches every widget. */
+// "Call Lena" on the widget opens the app with go=call: the call starts once you're signed in. The address is cleaned first,
+// so coming back from the call (or reloading) doesn't call again.
+let widgetCall = new URLSearchParams(location.search).get("go") === "call";
+if (widgetCall) { const q = new URLSearchParams(location.search); q.delete("go"); try { window.history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "") + location.hash); } catch {} }
+// It waits until the page has finished loading: before that, the call would take this page's place and "back" would have nowhere to go.
+function callFromWidget(){ if (!widgetCall) return; widgetCall = false; if (document.readyState === "complete") setTimeout(openCall, 50); else addEventListener("load", () => setTimeout(openCall, 50), { once: true }); }
 const WT_RE = /^[A-Za-z0-9_-]{22,64}$/;
 const urlWt = new URLSearchParams(location.search).get("wt");
 if (urlWt && WT_RE.test(urlWt)) store.set("widgetToken", urlWt);
@@ -2096,13 +2103,13 @@ function appGuide(kind, v){
   const g = document.createElement("div"); g.className = "guide"; g.setAttribute("role", "dialog");
   g.innerHTML = `<div class="gbox">
     <h3>${kind === "update" ? `Update the Lena app${esc(name)}` : "Get the Lena app"}</h3>
-    <p>${kind === "update" ? "Only the app part changes (widgets). Your words, chats and progress stay." : "The app gives you Lena full-screen and the home-screen widgets. Same Lena, same progress."}</p>
+    <p>${kind === "update" ? "Only the app part changes (icon and widget). Your words, chats and progress stay." : "The app gives you Lena full-screen and the home-screen widgets. Same Lena, same progress."}</p>
     <ol>
       <li>Tap <b>Download</b> below.</li>
       <li>When it's downloaded, tap <b>Open</b> (or open <b>lena…apk</b> from your notifications / Downloads).</li>
       <li>Tap <b>${kind === "update" ? "Update" : "Install"}</b>. If the phone asks, allow your browser to install apps, then go back and tap it again.</li>
       <li>Open <b>Lena</b> from its icon${kind === "update" ? "" : ". You can then remove the old Lena shortcut (the one that opens in Chrome)"}.</li>
-      <li>Widgets: long-press the home screen → <b>Widgets</b> → <b>Lena</b>.</li>
+      <li>Widget: hold a free spot on the home screen → <b>Widgets</b> → <b>Lena</b>.${kind === "update" ? " One you already have updates by itself. Hold it and drag its edge to make it bigger." : ""}</li>
     </ol>
     <a class="gbig" href="${esc(url)}" id="gDl">Download${esc(name)}</a>
     <div class="grow"><button class="ghost" id="gClose">${kind === "update" ? "Later" : "Not now"}</button>${kind === "get" ? `<button class="ghost" id="gNever">I already have the app</button>` : ""}</div>
@@ -2839,6 +2846,7 @@ async function onUser(u){
     syncNow();   // sends anything the account doesn't have yet; writes nothing if it has it all
     show("home");
     sendWidget();   // the widget gets the account's numbers, not what this phone had before sign-in
+    callFromWidget();
   } catch (e) {
     if (e && e.code === "permission-denied") gate(`${u.email} isn't on Lena's invite list yet. Ask Saurya to invite this address.`, { other: true });
     else gate("Couldn't reach your account. Check your internet and try again.", { other: true });
