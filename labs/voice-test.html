@@ -44,7 +44,9 @@
   #caps:empty, #caps.none { display:none; }
   #typeRow { position:fixed; z-index:11; left:0; right:0; bottom:calc(var(--dock) + env(safe-area-inset-bottom)); display:none; gap:8px; padding:8px 12px; background:rgba(15,16,19,.96); }
   #typeRow.open { display:flex; } #typeRow input { flex:1; }
-  .cap.gloss { font-size:14px; color:#E9C46A; } .cap.gloss:empty { display:none; } .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
+  .cap.gloss { font-size:14px; color:#E9C46A; } .cap.gloss:empty { display:none; } .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } #capLena { line-height:1.75; } .wd { pointer-events:auto; cursor:pointer; padding:5px 1px; border-radius:6px; text-decoration:underline dotted rgba(255,255,255,.5) 1px; text-underline-offset:5px; -webkit-tap-highlight-color:transparent; } .wd.sel { background:#FFC83D; color:#12241A; text-decoration:none; }
+  #word { position:absolute; z-index:5; max-width:min(320px, calc(100% - 24px)); padding:10px 16px 12px; border-radius:18px; background:#fff; color:#15251B; box-shadow:0 8px 30px rgba(0,0,0,.45); font-size:18px; line-height:1.35; pointer-events:none; } #word b { font-size:15px; font-weight:600; color:#53645A; display:block; }
+  .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
   #controls { position:fixed; z-index:10; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
   #controls .rbtn { width:58px; height:58px; padding:0; font-size:13px; font-weight:600; background:rgba(38,39,45,.88); }
   #controls #call { background:#1F7A3A; font-size:19px; font-weight:700; padding:16px 34px; } #controls #call.end { background:var(--red); width:58px; height:58px; padding:0; font-size:13px; }
@@ -84,6 +86,7 @@
     <canvas id="back" width="64" height="36" aria-hidden="true"></canvas><canvas id="lenaCv"></canvas>
     <div id="orb"></div><div id="mood"></div>
     <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div><div class="cap gloss" id="capGloss"></div></div>
+    <div id="word" role="status" hidden></div>
     <div id="card" role="status" hidden></div>
   </div>
 <div id="panel">
@@ -134,7 +137,7 @@
 
 </div>
 
-<div id="helpBox" hidden><p>Just ask her, in English or German:<br><i>“How do you say umbrella?”</i> · <i>“Teach me words about food”</i></p>
+<div id="helpBox" hidden><p>Just ask her, in English or German:<br><i>“How do you say umbrella?”</i> · <i>“Teach me words about food”</i><br>Tap any word she says to see what it means.</p>
   <button data-ask="simpler">Say it more simply</button><button data-ask="teach">Teach me words</button><button data-ask="verbs">Practise verbs</button><button data-ask="quiz">Quiz me</button></div>
 <div id="typeRow"><input id="typeIn" placeholder="Type to Lena…" autocomplete="off" enterkeyhint="send" lang="de"><button id="typeSend">Send</button></div>
 <div id="dial"><button id="tune" aria-expanded="false" aria-controls="tuneBox"><span id="tuneName"></span><i aria-hidden="true">▲</i></button>
@@ -509,7 +512,54 @@ function setState(s){
 }
 let youLine = "", lenaLine = "";
 function showGloss(list){ $("capGloss").textContent = list.length ? "New: " + list.map(x => x.base + " = " + x.en).join(" · ") : ""; }
-function showCaps(){ setTimeout(showCapsBox); $("capYou").innerHTML = youLine ? '<span class="who">You</span>' + esc(youLine) : ""; $("capLena").innerHTML = lenaLine ? '<span class="who">Lena</span>' + esc(lenaLine) : ""; }
+function showCaps(){ setTimeout(showCapsBox); $("capYou").innerHTML = youLine ? '<span class="who">You</span>' + esc(youLine) : ""; drawLena(); }
+// ---------- tap a word Lena said for its meaning ----------
+const WORD = /(\p{L}[\p{L}'’-]*)/u;
+let sel = null, selText = "", selNo = 0; const looked = new Set(), aiMeaning = new Map(), tapCache = new Map();
+// Everything can be tapped except her English explanations.
+const canTap = t => { if (!tapCache.has(t)) tapCache.set(t, t.length > 1 && !(!LabWords.baseWord(t) && ENGLISH.has(t.toLowerCase()))); return tapCache.get(t); };
+// The words stay the same elements while her line grows, so a tap in the middle of a sentence is never lost.
+function drawLena(){
+  const el = $("capLena"); if (!lenaLine) { el.innerHTML = ""; return closeWord(); }
+  if (!$("capText")) el.innerHTML = '<span class="who">Lena</span><span id="capText" lang="de"></span>';
+  const box = $("capText"), parts = lenaLine.split(WORD);
+  parts.forEach((t, i) => { const s = box.childNodes[i] || box.appendChild(document.createElement("span")); if (s.textContent !== t) s.textContent = t; s.className = i % 2 && canTap(t) ? "wd" + (s === sel ? " sel" : "") : ""; });
+  while (box.childNodes.length > parts.length) box.lastChild.remove();
+  if (sel) sel.textContent !== selText ? openWord(sel) : placeWord();
+}
+// The meaning of word i in her line. "Ich rufe dich an" is read as anrufen, whichever half is tapped.
+function meaningAt(i){
+  const parts = lenaLine.split(WORD), stop = /[.,!?;:…]/, tok = parts[i], first = i === 1 || /[.!?…:]["“„»]?\s*$/.test(parts[i - 1]);
+  let a = i, z = i; while (a > 1 && !stop.test(parts[a - 1])) a -= 2; while (z + 2 < parts.length && !stop.test(parts[z + 1])) z += 2;
+  const pre = parts[z].toLowerCase(), whole = j => { const b = LabWords.baseWord(parts[j]); return b && /^to /.test(b.en) && LabWords.exact(pre + b.w); };
+  if (z > a && PREFIXES.includes(pre)) { if (i !== z) { const w = whole(i); if (w) return w; } else for (let j = a; j < z; j += 2) { const w = whole(j); if (w) return w; } }
+  if (tok === "Sie") return { w: "Sie", en: first ? "she; they; you (formal)" : "you (formal)", art: "" };
+  return LabWords.meaning(tok, first);
+}
+function openWord(el){
+  closeWord(); sel = el; selText = el.textContent; el.classList.add("sel"); const no = selNo, word = selText, m = meaningAt([...$("capText").childNodes].indexOf(el)), key = word.toLowerCase();
+  if (m) { showWord(word, m); remember(m.w); return; }
+  if (aiMeaning.has(key)) return showWord(word, aiMeaning.get(key));
+  showWord(word, { w: word, en: "…", art: "" });
+  askMeaning(word, lenaLine).then(r => { aiMeaning.set(key, r); if (no === selNo) { showWord(word, r); remember(r.w); } }, () => { if (no === selNo) showWord(word, { w: word, en: "Couldn't look this up", art: "" }); });
+}
+function showWord(word, m){ const base = (m.art ? m.art + " " : "") + m.w; $("word").innerHTML = '<b lang="de">' + esc(m.w.toLowerCase() === word.toLowerCase() ? base : word + " · " + base) + "</b>" + esc(m.en); $("word").hidden = false; placeWord(); }
+function placeWord(){ const p = $("word"), r = sel.getBoundingClientRect(); p.style.left = Math.max(12, Math.min(innerWidth - p.offsetWidth - 12, r.left + r.width / 2 - p.offsetWidth / 2)) + "px"; p.style.top = Math.max(12, $("capLena").getBoundingClientRect().top - p.offsetHeight - 4) + "px"; }   // above her whole line, so the sentence stays readable
+function closeWord(){ selNo++; if (sel) sel.classList.remove("sel"); sel = null; $("word").hidden = true; }
+// The app counts a looked-up word as shaky, as it does for words tapped in the chat, so it comes back sooner.
+function remember(w){ const k = w.toLowerCase(); if (looked.has(k)) return; looked.add(k); queueCallWords({ text: "", looked: [w] }); }
+// Only for words the phone's own dictionary doesn't have.
+async function askMeaning(word, line){
+  const key = isClaudeKey(saved.key || "") ? "" : saved.key || lenaKey(); if (!key) throw new Error("no key");
+  const body = JSON.stringify({ systemInstruction: { parts: [{ text: 'You translate one German word for a beginner. Reply ONLY JSON: {"base": "dictionary form, no article", "en": "short English meaning as used in the sentence"}' }] }, contents: [{ role: "user", parts: [{ text: "Word: " + word + "\nSentence: " + line }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 300 } });
+  for (const model of ["gemini-flash-lite-latest", "gemini-3.1-flash-lite"]) { try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", signal: AbortSignal.timeout(7000), headers: { "content-type": "application/json" }, body });
+    const j = JSON.parse((await res.json()).candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || "").join("")); if (j.en) return { w: String(j.base || word), en: String(j.en), art: "" };
+  } catch {} }
+  throw new Error("no meaning");
+}
+$("stage").addEventListener("click", e => { const w = e.target.closest(".wd"); if (!w || w === sel) closeWord(); else openWord(w); });
+addEventListener("keydown", e => { if (e.key === "Escape") closeWord(); }); addEventListener("resize", () => { if (sel) placeWord(); });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 (function anim(){ const lv = state === "listening" ? level(micAnalyser) : state === "speaking" ? level(outAnalyser) : 0;
   Lena.frame(state === "speaking" ? outAnalyser : null);
@@ -613,7 +663,7 @@ function trouble(why){
   if (/api key|permission|denied/i.test(why)) return ["Google didn't accept the key", '<p>Check your Gemini key in Lena\'s Settings.</p><a href="../" onclick="return goBack()">Back to Lena</a>'];
   return ["Lena didn't pick up", "<p>The connection didn't work. Try again in a moment.</p>"];
 }
-function showCard(title, html){ $("card").innerHTML = "<h2>" + esc2(title) + "</h2>" + html; $("card").hidden = false; $("caps").classList.add("none"); }
+function showCard(title, html){ closeWord(); $("card").innerHTML = "<h2>" + esc2(title) + "</h2>" + html; $("card").hidden = false; $("caps").classList.add("none"); }
 function hideCard(){ $("card").hidden = true; }
 // After a call: up to three things to say better.
 function callCard(sec, turns){
@@ -642,7 +692,7 @@ function onServerContent(c){
   }
   if (c.inputTranscription && c.inputTranscription.text) { youLine = (turn && turn.youText || "") + c.inputTranscription.text; if (turn) turn.youText = youLine; showCaps(); }
   if (c.outputTranscription && c.outputTranscription.text) {
-    if (newTurnText) { lenaLine = ""; newTurnText = false; showGloss([]); }
+    if (newTurnText) { closeWord(); lenaLine = ""; newTurnText = false; showGloss([]); }
     lenaLine += c.outputTranscription.text; showCaps();
   }
   for (const p of (c.modelTurn && c.modelTurn.parts) || []) {
@@ -710,7 +760,7 @@ function talk(){
 function goBack(){ if (history.length > 1 && /\/lena\//.test(document.referrer)) { history.back(); return false; } return true; }
 function openPanel(on){ $("panel").classList.toggle("open", on); if (on) renderStats(); }
 $("gear").onclick = () => openPanel(true); $("closePanel").onclick = () => openPanel(false);
-function toggleType(){ const r = $("typeRow"); r.classList.toggle("open"); if (r.classList.contains("open")) $("typeIn").focus(); }
+function toggleType(){ closeWord(); const r = $("typeRow"); r.classList.toggle("open"); if (r.classList.contains("open")) $("typeIn").focus(); }
 function sendTyped(){ const t = $("typeIn").value.trim(); $("typeIn").value = ""; if (t) typeLine(t); }
 $("typeSend").onclick = sendTyped; $("typeIn").onkeydown = e => { if (e.key === "Enter") sendTyped(); };
 function goFull(){ const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); }
@@ -726,7 +776,7 @@ const ASKS = {
   verbs: "(The learner tapped: practise verbs. Call get_words with area verbs, then start with the first verb.)",
   quiz: "(The learner tapped: quiz me. Call get_words with area any, then ask the first question about a word they know.)",
 };
-function openHelp(on){ if (on) openTune(false); $("helpBox").hidden = !on; $("help").setAttribute("aria-expanded", on); }
+function openHelp(on){ closeWord(); if (on) openTune(false); $("helpBox").hidden = !on; $("help").setAttribute("aria-expanded", on); }
 function slower(){ const lowest = pace === 1; setPace(pace - 1, sending || state === "thinking" ? "The learner asks you to speak more slowly." : "", true);
   ask(`(The learner asks you to speak more slowly. Say your last sentence again ${PACE_TEXT[pace]}${lowest ? ", in fewer and easier words" : ""}. From now on always speak like this.)`); }
 function typeLine(t){

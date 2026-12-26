@@ -27,6 +27,16 @@
     for (const c of candidates(lw).slice(1)) if (hit(c)) return hit(c);
     return null;
   }
+  // Every meaning, also when two words are spelled alike (essen / das Essen). A capital inside a sentence means a noun.
+  const ALL = new Map();
+  for (const src of [window.LENA_VOCAB, window.LENA_DICT]) String(src || "").split("\n").forEach(l => { if (l[0] === "~" || l[0] === "/") return; const [w, en, g] = l.split("|"); if (!w || !en) return; const k = w.toLowerCase(); if (!ALL.has(k)) ALL.set(k, []); ALL.get(k).push({ w, en, art: ARTS[g] || "" }); });
+  // → { w, en, art } for a word as it stands in a sentence, or null. first: it begins the sentence, so its capital says nothing.
+  function meaning(token, first){
+    const lw = String(token).toLowerCase(), cap = /^[A-ZÄÖÜ]/.test(token), isCap = x => /^[A-ZÄÖÜ]/.test(x.w);
+    const get = k => { const l = ALL.get(k); return !l ? null : first ? l[0] : l.find(x => isCap(x) === cap) || null; }, any = k => (ALL.get(k) || [])[0] || null;
+    const irr = IRREGW.has(lw) ? IRREGW.get(lw).toLowerCase() : "", forms = candidates(lw).slice(1);
+    return get(lw) || irr && any(irr) || forms.map(get).find(Boolean) || any(lw) || forms.map(any).find(Boolean) || null;
+  }
   const KEY = "voicetest:words";
   let words = JSON.parse(localStorage.getItem(KEY) || "{}"); // base → { w, en, art, lv, n (you said or typed), first, last }
   // Only the learner's words count. Drop what older versions counted from Lena.
@@ -63,5 +73,5 @@
   const isWord = x => { const k = String(x).toLowerCase(); return BANK.has(k) || DICTW.has(k) || IRREGW.has(k); };
   // Every base form a word could have (esse → esse, essen), for checking it against a word list.
   const bases = x => { const k = String(x).toLowerCase(), lem = IRREGW.get(k); return [...(lem ? [lem.toLowerCase()] : []), ...candidates(k)]; };
-  window.LabWords = { baseWord, bases, isWord, bank: () => [...BANK.values()], count, mount, get all(){ return words; } };
+  window.LabWords = { baseWord, meaning, exact: w => BANK.get(w.toLowerCase()) || DICTW.get(w.toLowerCase()) || null, bases, isWord, bank: () => [...BANK.values()], count, mount, get all(){ return words; } };
 })();
