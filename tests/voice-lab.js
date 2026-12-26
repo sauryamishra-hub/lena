@@ -40,8 +40,9 @@ const URL_ = require('url').pathToFileURL(path.join(__dirname, '..', 'labs', 'vo
   const notes = await p.evaluate(() => window.__sent.filter(m => m.clientContent).map(m => m.clientContent.turns[0].parts[0].text)), gloss = await p.textContent('#capGloss'), setup2 = await p.evaluate(() => window.__sent.filter(m => m.setup).at(-1).setup);
   await p.click('#call'); await p.waitForTimeout(200);
   const queue2 = await p.evaluate(() => JSON.parse(localStorage.getItem('lena:callWords') || '[]'));
+  const tool = setup.tools[0].functionDeclarations.find(x => x.name === 'set_mood');
   const checks = [
-    ['setup asks for audio, German, voice, transcripts, manual turns, mood tool', setup.model === 'models/gemini-live-1' && setup.generationConfig.responseModalities[0] === 'AUDIO' && setup.generationConfig.speechConfig.languageCode === 'de-DE' && setup.inputAudioTranscription && setup.outputAudioTranscription && setup.realtimeInputConfig.automaticActivityDetection.disabled === true && setup.tools[0].functionDeclarations[0].name === 'set_mood'],
+    ['setup asks for audio, German, voice, transcripts, manual turns, mood tool', setup.model === 'models/gemini-live-1' && setup.generationConfig.responseModalities[0] === 'AUDIO' && setup.generationConfig.speechConfig.languageCode === 'de-DE' && setup.inputAudioTranscription && setup.outputAudioTranscription && setup.realtimeInputConfig.automaticActivityDetection.disabled === true && tool.name === 'set_mood'],
     ['Lena greets on pick-up (caption shown)', /Wie geht es dir/.test(greet)],
     ['Talk → listening, mic audio streamed as 16 kHz PCM', /Listening/.test(listening) && audioChunks > 0],
     ['Send → activityStart … activityEnd, your line + Lena reply shown', sent.includes('activityStart') && sent.includes('activityEnd') && /Mir geht es gut/.test(you)],
@@ -49,13 +50,13 @@ const URL_ = require('url').pathToFileURL(path.join(__dirname, '..', 'labs', 'vo
     ['Stats count turns and latency', /turns 2/.test(stats) && /median \d/.test(stats)],
     ['Pre-A1 level gives the complete-beginner instructions', /COMPLETE BEGINNER/.test(setup.systemInstruction.parts[0].text)],
     ['Your words: "Mir geht es gut" counted by base form (geht → gehen); Lena\'s words not counted', words.gut && words.gut.n === 1 && words.gehen && words.gehen.n === 1 && words.mir && !words.wie],
-    ['Lena gets the app\'s word brief (rules + fresh Duolingo words) and the mood tool asks for wrong/taught words', /WORD CHOICE/.test(setup.systemInstruction.parts[0].text) && /FRESH FROM DUOLINGO/.test(setup.systemInstruction.parts[0].text) && setup.tools[0].functionDeclarations[0].parameters.properties.taught && setup.tools[0].functionDeclarations[0].parameters.properties.wrong],
+    ['Lena gets the app\'s word brief (rules + fresh Duolingo words) and the mood tool asks for wrong/taught words', /WORD CHOICE/.test(setup.systemInstruction.parts[0].text) && /FRESH FROM DUOLINGO/.test(setup.systemInstruction.parts[0].text) && tool.parameters.properties.taught && tool.parameters.properties.wrong],
     ['Your line goes back to the app with wrong and taught words', queue.some(q => /Mir geht es gut/.test(q.text) && q.wrong.includes('gehen') && q.taught.some(t => t.de === 'müde'))],
     ['The call is recorded for the app (length, turns) and a noticed mistake goes back too', queue2.some(q => q.call && q.call.turns >= 1 && q.call.sec >= 0) && queue.some(q => q.fixes && q.fixes[0] && q.fixes[0].better === 'Mir geht es gut.')],
     ['Level follows the app (brief says A1) until changed by hand', levelSel === 'A1'],
-    ['Known-words rule comes first and last in Lena\'s instructions, with a pace', /^MOST IMPORTANT RULE/.test(setup.systemInstruction.parts[0].text) && /REMEMBER: known words only/.test(setup.systemInstruction.parts[0].text) && /PACE: speak/.test(setup.systemInstruction.parts[0].text)],
-    ['Unknown words Lena used are shown with their meaning and she gets a note', /Brücke = /.test(gloss) && /Fluss/.test(gloss) && notes.some(n => /not on the learner's list: .*Brücke/.test(n)), gloss + ' | ' + notes.join(' / ')],
-    ['"Was? Langsamer bitte" makes Lena slow down (note sent)', notes.some(n => /did not understand\. From now on speak very slowly/.test(n) || /did not understand\. From now on speak/.test(n))],
+    ['Known-words rule comes first and last in Lena\'s instructions, with a pace', /^MOST IMPORTANT RULE/.test(setup.systemInstruction.parts[0].text) && /REMEMBER: short sentences, slowly, known words only/.test(setup.systemInstruction.parts[0].text) && /PACE: speak/.test(setup.systemInstruction.parts[0].text)],
+    ['Unknown words Lena used are shown with their meaning and she gets a note', /Brücke = /.test(gloss) && /Fluss/.test(gloss) && notes.some(n => /Not on the learner's list: .*Brücke/.test(n)), gloss + ' | ' + notes.join(' / ')],
+    ['"Was? Langsamer bitte" makes Lena slow down (note sent)', notes.some(n => /more slowly\. From now on speak very, very slowly/.test(n))],
     ['The panel says Lena uses your word list', /80 words, 12 from Duolingo/.test(briefNote)],
     ['Your words list shows the counts', /gehen/.test(wordsShown) && /1×/.test(wordsShown)],
     ['No JS errors', !errs.length],

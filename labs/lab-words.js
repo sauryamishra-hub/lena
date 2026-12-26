@@ -3,7 +3,7 @@
 // Same lemma rules as lemmaCandidates() in index.html. Stored on this phone under "voicetest:words".
 (function(){
   const ARTS = { r: "der", e: "die", s: "das" }, BANK = new Map(), DICTW = new Map(), IRREGW = new Map();
-  String(window.LENA_VOCAB || "").split("\n").forEach(l => { const [w, en, g, lv] = l.split("|"); if (w && en && !BANK.has(w.toLowerCase())) BANK.set(w.toLowerCase(), { w, en, art: ARTS[g] || "", lv: +lv || 0 }); });
+  String(window.LENA_VOCAB || "").split("\n").forEach(l => { const [w, en, g, lv, tag] = l.split("|"); if (w && en && !BANK.has(w.toLowerCase())) BANK.set(w.toLowerCase(), { w, en, art: ARTS[g] || "", lv: +lv || 0, tag }); });
   String(window.LENA_DICT || "").split("\n").forEach(l => {
     if (l[0] === "~") { const [f, lem] = l.slice(1).split(">"); if (f && lem) IRREGW.set(f.toLowerCase(), lem); return; }
     const [w, en, g] = l.split("|"); if (w && en && !DICTW.has(w.toLowerCase())) DICTW.set(w.toLowerCase(), { w, en, art: ARTS[g] || "", lv: 0 });
@@ -60,5 +60,8 @@
     clearEl.onclick = () => { if (confirm("Clear all counted words on this phone?")) { words = {}; localStorage.removeItem(KEY); draw(); } };
     draw();
   }
-  window.LabWords = { baseWord, count, mount, get all(){ return words; } };
+  const isWord = x => { const k = String(x).toLowerCase(); return BANK.has(k) || DICTW.has(k) || IRREGW.has(k); };
+  // Every base form a word could have (esse → esse, essen), for checking it against a word list.
+  const bases = x => { const k = String(x).toLowerCase(), lem = IRREGW.get(k); return [...(lem ? [lem.toLowerCase()] : []), ...candidates(k)]; };
+  window.LabWords = { baseWord, bases, isWord, bank: () => [...BANK.values()], count, mount, get all(){ return words; } };
 })();

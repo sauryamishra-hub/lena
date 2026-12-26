@@ -5,6 +5,20 @@ const USER = { key: 'x', onboarded: true, coachSeen: 3, sessions: 2 };
 const results = [];
 function check(id, name, ok, note = ''){ results.push({ id, name, ok: !!ok, note }); }
 
+// Opens the call page with a pretend Gemini, microphone and sound.
+const CALL_OPEN = b => async (query, st, o = {}) => {
+      const ctx = await b.newContext({ viewport: { width: o.w || 412, height: o.h || 915 }, permissions: ['microphone'] });
+      await ctx.addInitScript(({ st, o }) => { for (const [k, v] of Object.entries(st)) if (!localStorage.getItem('lena:' + k)) localStorage.setItem('lena:' + k, JSON.stringify(v)); window.__sent = []; window.__socks = [];
+        window.WebSocket = class { constructor(){ window.__socks.push(this); window.__ws = this; this.readyState = 1; setTimeout(() => this.onopen && this.onopen(), 5); } send(x){ const m = JSON.parse(x); window.__sent.push(m); if (m.setup && !o.refuse) setTimeout(() => this.onmessage({ data: '{"setupComplete":{}}' }), 5); } close(){ this.readyState = 3; } };
+        const node = () => ({ connect(){}, disconnect(){}, port: {} }); window.AudioContext = class { constructor(){ this.audioWorklet = { addModule: async () => {} }; this.currentTime = 0; } resume(){ return Promise.resolve(); } createAnalyser(){ return { ...node(), fftSize: 512, frequencyBinCount: 256, getByteTimeDomainData(){}, getFloatFrequencyData(){} }; } createMediaStreamSource(){ return node(); } }; window.AudioWorkletNode = function(){ return node(); };
+        navigator.mediaDevices.getUserMedia = async () => { if (o.nomic) throw new DOMException('no', 'NotAllowedError'); return { getTracks(){ return []; } }; };
+        window.__msg = m => window.__ws.onmessage({ data: JSON.stringify(m) });
+        window.__lena = t => { __msg({ serverContent: { outputTranscription: { text: t }, turnComplete: true } }); };
+        window.__mic = (loud, ms) => { for (let i = 0; i < ms / 100; i++) onChunk(Int16Array.from({ length: 1600 }, (_, k) => (loud ? 6000 : 30) * (k % 2 ? 1 : -1)).buffer); }; }, { st, o });
+      const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('dialog ' + d.message()); d.dismiss(); });
+      await p.goto(require('url').pathToFileURL(require('path').join(__dirname, '..', 'labs', 'voice-test.html')).href + query); await p.waitForTimeout(450); return { p, ctx, errs };
+    };
+
 const tests = {
   async T01_new_user_onboarding_never(b){
     const { p, log, ctx } = await setup(b, { state: { key: 'x' } });
@@ -942,7 +956,7 @@ const tests = {
     check('T61g', 'A German word Lena gives for your English word is saved as a new, weak word', st[0] && st[1] && st[1].c === 0 && st[1].k >= 1 && /müde/.test(await p.textContent('#toast')));
     // The call reads the brief; words said in a call are counted when the app opens again
     const brief = await p.evaluate(() => JSON.parse(localStorage['lena:brief']));
-    check('T61h', 'The app saves the word brief for the video call', brief.duo > 0 && /Fake unit 3/.test(brief.unit) && /FRESH FROM DUOLINGO/.test(brief.text) && /WORD CHOICE/.test(brief.rules));
+    check('T61h', 'The app saves the word brief for the video call', brief.duo > 0 && /Fake unit 3/.test(brief.unit) && brief.duoKnown.length > 0 && brief.duoKnown.every(w => brief.known.some(k => k.toLowerCase() === w.toLowerCase())) && /FRESH FROM DUOLINGO/.test(brief.text) && /WORD CHOICE/.test(brief.rules));
     await p.evaluate(() => localStorage.setItem('lena:callWords', JSON.stringify([{ text: 'Ich trinke Milch und esse Brot', wrong: ['Brot'], taught: [{ de: 'Löffel', en: 'spoon' }] }])));
     await p.reload(); await p.waitForTimeout(900);
     const after = await p.evaluate(() => [JSON.parse(localStorage['lena:stats']), JSON.parse(localStorage['lena:callWords']), JSON.parse(localStorage['lena:added'])]);
@@ -1054,18 +1068,7 @@ const tests = {
     }
   },
   async T66_call_feels_natural(b){
-    const open = async (query, st, o = {}) => {
-      const ctx = await b.newContext({ viewport: { width: o.w || 412, height: o.h || 915 }, permissions: ['microphone'] });
-      await ctx.addInitScript(({ st, o }) => { for (const [k, v] of Object.entries(st)) if (!localStorage.getItem('lena:' + k)) localStorage.setItem('lena:' + k, JSON.stringify(v)); window.__sent = []; window.__socks = [];
-        window.WebSocket = class { constructor(){ window.__socks.push(this); window.__ws = this; this.readyState = 1; setTimeout(() => this.onopen && this.onopen(), 5); } send(x){ const m = JSON.parse(x); window.__sent.push(m); if (m.setup && !o.refuse) setTimeout(() => this.onmessage({ data: '{"setupComplete":{}}' }), 5); } close(){ this.readyState = 3; } };
-        const node = () => ({ connect(){}, disconnect(){}, port: {} }); window.AudioContext = class { constructor(){ this.audioWorklet = { addModule: async () => {} }; this.currentTime = 0; } resume(){ return Promise.resolve(); } createAnalyser(){ return { ...node(), fftSize: 512, frequencyBinCount: 256, getByteTimeDomainData(){}, getFloatFrequencyData(){} }; } createMediaStreamSource(){ return node(); } }; window.AudioWorkletNode = function(){ return node(); };
-        navigator.mediaDevices.getUserMedia = async () => { if (o.nomic) throw new DOMException('no', 'NotAllowedError'); return { getTracks(){ return []; } }; };
-        window.__msg = m => window.__ws.onmessage({ data: JSON.stringify(m) });
-        window.__lena = t => { __msg({ serverContent: { outputTranscription: { text: t }, turnComplete: true } }); };
-        window.__mic = (loud, ms) => { for (let i = 0; i < ms / 100; i++) onChunk(Int16Array.from({ length: 1600 }, (_, k) => (loud ? 6000 : 30) * (k % 2 ? 1 : -1)).buffer); }; }, { st, o });
-      const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('dialog ' + d.message()); d.dismiss(); });
-      await p.goto(require('url').pathToFileURL(require('path').join(__dirname, '..', 'labs', 'voice-test.html')).href + query); await p.waitForTimeout(450); return { p, ctx, errs };
-    };
+    const open = CALL_OPEN(b);
     const ST = { key: 'gem-key', provider: 'gemini' }, kinds = p => p.evaluate(() => window.__sent.map(m => Object.keys(m.realtimeInput || m)[0]));
     let r = await open('?call=1&topic=Cricket', ST); let p = r.p;
     check('T66a', 'Opened from the home button, the call starts by itself (a reload does not call again)', (await kinds(p)).join() === 'setup,text' && !/call=1/.test(p.url()) && /Cricket/.test(JSON.stringify(await p.evaluate(() => window.__sent[0]))));
@@ -1084,7 +1087,7 @@ const tests = {
     check('T66e', 'Google changes the line after ten minutes: the same call carries on by itself', re.socks === 2 && re.handle === 'H1' && re.greeted === 1 && /Your turn/.test(re.status), JSON.stringify(re));
     await p.evaluate(() => window.__ws.onclose({ code: 1006, reason: '' })); await p.waitForTimeout(200);
     check('T66f', 'A dropped line reconnects too', (await p.evaluate(() => window.__socks.length)) === 3 && /Your turn/.test(await p.textContent('#status')));
-    await p.click('#help'); check('T66g', 'Help asks Lena to say it more simply', /learner is stuck/.test(JSON.stringify(await p.evaluate(() => window.__sent.at(-1)))));
+    await p.click('#help'); await p.click('#helpBox [data-ask=simpler]'); check('T66g', 'Help asks Lena to say it more simply', /learner is stuck/.test(JSON.stringify(await p.evaluate(() => window.__sent.at(-1)))));
     await p.evaluate(() => __lena('Müde = tired.')); await p.waitForTimeout(400); await p.evaluate(() => { __mic(true, 600); __mic(false, 2600); __msg({ serverContent: { inputTranscription: { text: 'Ja, ich bin müde.' } } }); });
     await p.click('#call'); await p.waitForTimeout(150); const card = await p.innerText('#card'), q = await p.evaluate(() => JSON.parse(localStorage['lena:callWords']));
     check('T66h', 'After the call you see what to say better, and every answer counts, even the one before hanging up', /Ich bin müde\./.test(card) && /2 answers/.test(card) && q.filter(x => x.text).length === 2 && q.at(-1).call.turns === 2, card);
@@ -1095,6 +1098,65 @@ const tests = {
     r = await open('?call=1', ST, { refuse: true }); await r.p.evaluate(() => window.__ws.onclose({ code: 1011, reason: 'You exceeded your current quota' })); await r.p.waitForTimeout(100);
     check('T66l', 'Limit reached: plain words, and no endless reconnecting', /reached its limit/.test(await r.p.innerText('#card')) && (await r.p.evaluate(() => window.__socks.length)) === 1); await r.ctx.close();
     r = await open('', ST, { w: 1366, h: 700 }); const wide = await r.p.evaluate(() => document.getElementById('stage').getBoundingClientRect().width); check('T66m', 'On a computer the call fills the window too', wide === 1366); await r.ctx.close();
+  },
+  async T67_call_words_speed_lessons(b){
+    const open = CALL_OPEN(b), known = ['gehen', 'essen', 'trinken', 'müde', 'heute', 'Wald', 'Kaffee', 'Brot', 'Apfel', 'aufstehen', 'Kinder', 'spielen', 'machen'];
+    const ST = { key: 'gem-key', provider: 'gemini', brief: { at: 1, level: 'A2', words: 300, duo: 250, known, weak: ['trinken', 'essen', 'gehen'], rules: 'R', text: 'WORDS THE LEARNER KNOWS: ' + known.join(', ') + '\nGOOD NEXT NEW WORDS (very common): klingen = to sound' } };
+    const { p, ctx, errs } = await open('?call=1', ST), last = () => p.evaluate(() => JSON.stringify(window.__sent.at(-1)));
+    const conf = await p.evaluate(() => window.__sent[0].setup), sys = conf.systemInstruction.parts[0].text;
+    check('T67a', 'Lena starts slowly and uses no new words', /^MOST IMPORTANT RULE/.test(sys) && /DIFFICULTY 0 of 5/.test(sys) && /No new words at all/.test(sys) && /PACE: speak slowly/.test(sys) && !/GOOD NEXT NEW WORDS/.test(sys));
+    check('T67b', 'She is told how to translate, teach and quiz, and can ask the app for words', /TRANSLATE:/.test(sys) && /TEACH:/.test(sys) && /QUIZ:/.test(sys) && conf.tools[0].functionDeclarations.map(x => x.name).join() === 'get_words,set_mood');
+    const w = await p.evaluate(() => { const f = t => unknownWords(t).map(x => x.w).join(); return [f('Bist du ein Morgenmuffel?'), f('Das ist redlich.'), f('Das hat mich umgehauen.'), f('Wann stehst du heute auf?'), f('Das Kind spielt.') + f('Ich esse, du gehst, er macht.'), f('Anna ist in Berlin.'), f('Ich bin müde, that means tired.'), f('Der Regenschirm, an umbrella.'), checkWords('Ich gehe heute.').total]; });
+    check('T67c', 'The word check catches words missing from the dictionary, not names, English or forms of known words', w.join('|') === 'Morgenmuffel|redlich|umgehauen|||||Regenschirm|3', w.join('|'));
+    const note = async (line) => { const n = await p.evaluate(() => window.__sent.length); await p.evaluate(l => __lena(l), line); await p.waitForTimeout(350); return p.evaluate(n => window.__sent.slice(n).filter(m => m.clientContent).map(m => m.clientContent.turns[0].parts[0].text).join(), n); };
+    const n0 = await note('Ich gehe heute.'), n1 = await note('Das ist herrlich.');
+    check('T67d', 'One word off the list is enough for a reminder; known words cause none', !n0 && /herrlich/.test(n1) && /No new words at all/.test(n1), n1);
+    await p.evaluate(() => { __mic(true, 900); __mic(false, 2600); __msg({ serverContent: { inputTranscription: { text: 'Ich gehe heute in den Wald und esse Brot' } } }); }); await note('Gut!');
+    await p.evaluate(() => { __mic(true, 900); __mic(false, 2600); __msg({ serverContent: { inputTranscription: { text: 'Ich trinke heute Kaffee und esse einen Apfel' } } }); }); await note('Gut!');
+    check('T67e', 'Quick answers no longer make her speed up', (await p.evaluate(() => pace)) === 2);
+    await p.click('#slower'); check('T67f', 'Slower: she says it again more slowly, and stays slow next time', /more slowly/.test(await last()) && (await p.evaluate(() => pace)) === 1 && (await p.evaluate(() => JSON.parse(localStorage['voicetest:cfg']).pace)) === 1);
+    const st = await p.evaluate(() => { const s = makeStretch(), N = 48000, out = []; for (let i = 0; i < N; i += 1600) out.push(...s.push(Float32Array.from({ length: 1600 }, (_, k) => Math.sin((i + k) * 2 * Math.PI * 200 / 24000)), .76)); out.push(...s.end()); let z = 0, jump = 0; for (let i = 1; i < out.length; i++) { if (out[i - 1] < 0 && out[i] >= 0) z++; jump = Math.max(jump, Math.abs(out[i] - out[i - 1])); } return { len: out.length / N, hz: z / (out.length / 24000), jump }; });
+    check('T67g', 'Her voice is stretched without getting deeper or clicking', Math.abs(st.len - 1 / .76) < .04 && Math.abs(st.hz - 200) < 4 && st.jump < .08, JSON.stringify(st));
+    await note('Ich gehe.');
+    await p.click('#help'); await p.screenshot({ path: SHOTS + 'call_help.png' }); await p.click('#helpBox [data-ask=verbs]');
+    await p.evaluate(() => __msg({ toolCall: { functionCalls: [{ id: 'g1', name: 'get_words', args: { area: 'verbs', count: 3 } }] } }));
+    const res = JSON.parse(await last()).toolResponse.functionResponses[0].response;
+    check('T67h', 'Practise verbs: she gets your own verbs, weakest first, and new ones at your level', res.learner_knows[0].de === 'trinken' && res.learner_knows.length === 3 && res.new_words.length === 3 && [...res.learner_knows, ...res.new_words].every(x => x.en) && !res.new_words.some(x => known.includes(x.de)), JSON.stringify(res));
+    const area = await p.evaluate(() => lessonWords('food', 4)); check('T67i', 'Words on a topic: food', area.learner_knows.map(x => x.de).sort().join() === 'der Apfel,das Brot,der Kaffee,essen'.split(',').sort().join() || area.learner_knows.length === 4 && area.new_words.length === 4, JSON.stringify(area));
+    await p.evaluate(() => __msg({ toolCall: { functionCalls: [{ id: 'm', name: 'set_mood', args: { mood: 'neutral', doing: 'teach', taught: [{ de: 'klingen', en: 'to sound' }] } }] } })); const t1 = await note('Klingen, to sound. Das klingt gut.');
+    check('T67j', 'Words she teaches you bring no reminder and count as yours afterwards', !t1 && (await p.evaluate(() => unknownWords('Das klingt gut.').length)) === 0, t1);
+    const say = async (text, a) => { await p.evaluate(({ text, a }) => { __mic(true, 600); __mic(false, 3000); __msg({ serverContent: { inputTranscription: { text } } }); __msg({ toolCall: { functionCalls: [{ id: 'q', name: 'set_mood', args: { mood: 'neutral', doing: 'quiz', quiz: a } }] } }); }, { text, a }); await note('Gut.'); };
+    await say('to drink', { word: 'trinken', right: true }); await say('to sleep', { word: 'gehen', right: false }); await note('Ich gehe heute in den Wald und ich esse Brot und du trinkst Kaffee und wir machen heute was.');
+    await p.click('#call'); await p.waitForTimeout(150); const card = await p.innerText('#card'); await p.screenshot({ path: SHOTS + 'call_after.png' });
+    check('T67k', 'After the call: how many of her words were on your list, which were not, and your quiz', /9\d% of Lena's words were on your list/.test(card) && /herrlich = gorgeous/.test(card) && /1 of 2 right/.test(card) && /Coming back soon: gehen/.test(card), card);
+    const q = await p.evaluate(() => JSON.parse(localStorage['lena:callWords']));
+    check('T67l', 'Quiz answers and taught words go back to the app', q.some(x => (x.right || []).includes('trinken')) && q.some(x => (x.wrong || []).includes('gehen')) && q.some(x => (x.taught || []).some(y => y.de === 'klingen')), JSON.stringify(q).slice(0, 400));
+    check('T67m', 'No JS errors', !errs.length, errs.join(' | ')); await ctx.close();
+    const h = await setup(b, { state: { ...USER, adv: true, added: ['trinken', 'gehen'] } }); await h.p.evaluate(q => { localStorage['lena:stats'] = '{}'; localStorage['lena:callWords'] = JSON.stringify(q.filter(x => !x.call).map(x => ({ ...x, text: '' }))); }, q); await h.p.reload(); await h.p.waitForTimeout(900);
+    const a = await h.p.evaluate(() => { const g = k => JSON.parse(localStorage['lena:' + k]), s = g('stats'); return { right: (s.trinken || {}).c || 0, wrong: (s.gehen || {}).x || 0, saved: g('added').includes('klingen') && g('brief').weak.length > 0 }; }); await h.ctx.close(); check('T67n', 'The app counts quiz answers and saves the taught word', a.right >= 1 && a.wrong >= 1 && a.saved, JSON.stringify(a));
+  },
+  async T68_difficulty_bar(b){
+    const open = CALL_OPEN(b), duoKnown = ['gehen', 'essen', 'müde', 'heute', 'Wald'], known = [...duoKnown, 'Brücke', 'Fluss'];
+    const ST = { key: 'gem-key', provider: 'gemini', brief: { at: 1, level: 'B1', words: 300, duo: 5, known, duoKnown, weak: [], rules: 'WORD CHOICE\n- About 95% of your words should be known.\n- other', text: 'WORDS THE LEARNER KNOWS: ' + known.join(', ') + '\nSTRONG WORDS (known well): Fluss\nGOOD NEXT NEW WORDS (very common): klingen = to sound' } };
+    const { p, ctx, errs } = await open('?call=1', ST), sysOf = () => p.evaluate(() => window.__sent.filter(m => m.setup).at(-1).setup.systemInstruction.parts[0].text);
+    const s0 = await sysOf(), unk = x => p.evaluate(x => unknownWords(x).map(y => y.w).join(), x), name = () => p.textContent('#diffName');
+    check('T68a', 'The bar starts at zero: only Duolingo words, listed apart from the other words', await p.inputValue('#diff') === '0' && /Only my Duolingo words/.test(await name()) && /Use ONLY words from LIST A/.test(s0) && /LIST A \(from Duolingo\): gehen, essen, müde, heute, Wald\n/.test(s0) && /LIST B \(learned elsewhere\): Brücke, Fluss/.test(s0) && !/About 95%/.test(s0) && !/The learner is at B1/.test(s0));
+    check('T68b', 'At zero a word from outside Duolingo is noticed, even if Lena taught it before', await unk('Heute gehe ich in den Wald.') === '' && await unk('Die Brücke ist gut.') === 'Brücke');
+    const move = async v => { const n = await p.evaluate(() => window.__sent.length); await p.evaluate(v => { const d = document.getElementById('diff'); d.value = v; d.dispatchEvent(new Event('input')); d.dispatchEvent(new Event('change')); }, v); return p.evaluate(n => window.__sent.slice(n).map(m => JSON.stringify(m)).join(), n); };
+    await p.evaluate(() => __lena('Hallo!')); await p.waitForTimeout(350);
+    const m1 = await move(1); check('T68c', 'Moved up one during a call: Lena is told at once, and your other words count too', /DIFFICULTY 1 of 5/.test(m1) && /replaces every earlier rule/.test(m1) && /"turnComplete":false/.test(m1) && await unk('Die Brücke ist gut.') === '');
+    const reply = async l => { const n = await p.evaluate(() => window.__sent.length); await p.evaluate(l => __lena(l), l); await p.waitForTimeout(330); return p.evaluate(n => window.__sent.slice(n).some(m => m.clientContent), n); };
+    const seen = [await reply('Das ist herrlich.'), await reply('Das klingt gut.'), await reply('Ich gehe.'), await reply('Du gehst.'), await reply('Ich esse.'), await reply('Der Regenschirm.')];
+    check('T68d', 'One new word in three turns is fine at step 1; a second one too soon brings a reminder', seen.join() === 'false,true,false,false,false,false', seen.join());
+    const p1 = await p.evaluate(() => pace); await p.click('#slower'); await p.evaluate(() => __lena('Gut.')); await p.waitForTimeout(330); const m5 = await move(5), hi = await p.evaluate(() => [pace, VOICE_SPEED[pace]]);
+    check('T68e', 'At the top she speaks like a native, at full speed, and new words bring no reminder', p1 === 2 && /Like a native/.test(await name()) && /exactly as you would with a German friend/.test(m5) && hi.join() === '5,1' && !(await reply('Das ist halt redlich umgehauen und herrlich spazieren.')), hi.join());
+    await p.click('#call'); await p.waitForTimeout(100); await p.click('#call'); await p.waitForTimeout(250); const s5 = await sysOf();
+    check('T68f', 'The bar stays where you left it; the beginner rules are gone at the top', await p.inputValue('#diff') === '5' && /DIFFICULTY 5 of 5/.test(s5) && !/known words only/.test(s5) && !/The learner is at/.test(s5) && /PACE: speak at full natural speed/.test(s5));
+    await move(0); check('T68g', 'Back to zero: slow again and Duolingo words only', (await p.evaluate(() => pace)) === 2 && await unk('Die Brücke ist gut.') === 'Brücke');
+    const hit = await p.evaluate(() => { const o = [...document.querySelectorAll('#dial, #controls button, #caps .cap')].filter(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').map(e => e.getBoundingClientRect()).filter(x => x.height); const d = document.getElementById('dial').getBoundingClientRect(); return o.slice(0).filter(x => !(x.top === d.top && x.left === d.left) && x.left < d.right && x.right > d.left && x.top < d.bottom - 1 && x.bottom > d.top + 1).length; });
+    check('T68h', 'The bar does not cover buttons or captions', hit === 0, String(hit)); await p.screenshot({ path: SHOTS + 'call_dial.png' });
+    check('T68i', 'No JS errors', !errs.length, errs.join(' | ')); await ctx.close();
+    const o = await open('?call=1', { ...ST, brief: { ...ST.brief, duoKnown: undefined } }); check('T68j', 'Without a Duolingo list, zero means the words you know', /Only words I know/.test(await o.p.textContent('#diffName')) && await o.p.evaluate(() => unknownWords('Die Brücke ist gut.').length) === 0 && !o.errs.length); await o.ctx.close();
   },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
