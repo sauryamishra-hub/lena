@@ -48,12 +48,15 @@
   #controls { position:fixed; z-index:10; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
   #controls .rbtn { width:58px; height:58px; padding:0; font-size:13px; font-weight:600; background:rgba(38,39,45,.88); }
   #controls #call { background:#1F7A3A; font-size:19px; font-weight:700; padding:16px 34px; } #controls #call.end { background:var(--red); width:58px; height:58px; padding:0; font-size:13px; }
+  #controls { pointer-events:none; } #controls button { pointer-events:auto; }
   body:not(.incall) #mic, body:not(.incall) #say, body:not(.incall) #help, body:not(.incall) #slower, body:not(.incall) #helpBox { display:none; }
   @media (max-width:440px) { #controls { gap:min(12px, 2.4vw); padding-left:8px; padding-right:8px; } }
-  :root { --dock:164px; }
-  #dial { position:fixed; z-index:10; left:50%; transform:translateX(-50%); bottom:calc(94px + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 350px); padding:6px 14px 0; border-radius:16px; background:rgba(15,16,19,.62); } #dial label { display:block; margin:0; text-align:center; font-size:13px; color:#E9E5DA; text-shadow:0 1px 3px #000; } #dial b { font-weight:600; color:var(--gold); }
-  #diff { width:100%; height:34px; margin:0; padding:0; border:0; background:none; accent-color:var(--gold); cursor:pointer; touch-action:none; } #diff:focus-visible { outline:3px solid var(--gold); outline-offset:0; border-radius:8px; }
-  @media (min-width:760px) { :root { --dock:112px; } #dial { left:12px; transform:none; bottom:calc(16px + env(safe-area-inset-bottom)); width:min(238px, calc(50% - 184px)); } #dial label { text-align:left; } }
+  :root { --dock:142px; } body.tuning { --dock:262px; }
+  #dial { position:fixed; z-index:10; left:50%; transform:translateX(-50%); bottom:calc(96px + env(safe-area-inset-bottom)); max-width:calc(100% - 24px); border-radius:20px; background:rgba(15,16,19,.72); } body.tuning #dial { width:min(calc(100% - 24px), 370px); background:rgba(15,16,19,.94); }
+  #tune { display:flex; width:100%; min-height:40px; align-items:center; justify-content:center; gap:8px; padding:6px 16px; background:none; font-size:13px; color:#E9E5DA; white-space:nowrap; } #tune i { font-style:normal; color:var(--gold); font-size:11px; } #tune span { overflow:hidden; text-overflow:ellipsis; }
+  #tuneBox { padding:0 16px 8px; } #tuneBox label { display:block; margin:4px 0 0; font-size:14px; color:#E9E5DA; } #tuneBox b { font-weight:600; color:var(--gold); }
+  #tuneBox input { width:100%; height:34px; margin:0; padding:0; border:0; background:none; accent-color:var(--gold); cursor:pointer; touch-action:none; } #tuneBox input:focus-visible { outline:3px solid var(--gold); outline-offset:0; border-radius:8px; }
+  @media (min-width:860px) { :root, body.tuning { --dock:112px; } #dial, body.tuning #dial { left:12px; transform:none; bottom:calc(16px + env(safe-area-inset-bottom)); max-width:calc(50% - 212px); } body.tuning #dial { width:300px; } body.tuning #caps { padding-left:max(330px, calc(50% - 340px)); } }
   #helpBox { position:fixed; z-index:11; left:50%; transform:translateX(-50%); bottom:calc(var(--dock) + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 440px); display:grid; grid-template-columns:1fr 1fr; gap:8px; background:rgba(15,16,19,.94); border-radius:18px; padding:14px; } #helpBox p { grid-column:1/-1; margin:0 0 4px; font-size:15px; line-height:1.5; } #helpBox button { padding:14px 8px; }
   #card { position:absolute; z-index:4; left:50%; transform:translateX(-50%); bottom:calc(var(--dock) + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 440px); max-height:60%; overflow:auto; background:rgba(15,16,19,.93); border-radius:18px; padding:16px 18px; }
   #card h2 { font-size:19px; margin:0 0 6px; } #card p { margin:6px 0; } #card s { color:#B5B1A6; } #card b { font-size:18px; } #card small { color:#B5B1A6; display:block; font-size:14px; } #card a { color:var(--gold); display:inline-block; padding:10px 0; }
@@ -111,8 +114,6 @@
       <div><label for="turns">Turn-taking</label>
         <select id="turns"><option value="free">Just talk (Lena answers when you pause)</option><option value="tap">Tap to send</option><option value="auto">Gemini detects pauses</option></select></div>
     </div>
-    <label for="speed">How fast Lena speaks</label>
-    <select id="speed"><option value="1">Very slowly</option><option value="2">Slowly</option><option value="3">A little slower than normal</option><option value="4">Normal</option><option value="5">Like a native</option></select>
     <label class="chk"><input id="moodTool" type="checkbox" checked> Test the mood tool call (Lena reports her mood each turn)</label>
     <label for="sys">Lena's instructions</label>
     <textarea id="sys"></textarea>
@@ -136,7 +137,9 @@
 <div id="helpBox" hidden><p>Just ask her, in English or German:<br><i>“How do you say umbrella?”</i> · <i>“Teach me words about food”</i></p>
   <button data-ask="simpler">Say it more simply</button><button data-ask="teach">Teach me words</button><button data-ask="verbs">Practise verbs</button><button data-ask="quiz">Quiz me</button></div>
 <div id="typeRow"><input id="typeIn" placeholder="Type to Lena…" autocomplete="off" enterkeyhint="send" lang="de"><button id="typeSend">Send</button></div>
-<div id="dial"><label for="diff">Difficulty: <b id="diffName"></b></label><input id="diff" type="range" min="0" max="5" step="1" value="0"></div>
+<div id="dial"><button id="tune" aria-expanded="false" aria-controls="tuneBox"><span id="tuneName"></span><i aria-hidden="true">▲</i></button>
+  <div id="tuneBox" hidden><label for="diff">Difficulty: <b id="diffName"></b></label><input id="diff" type="range" min="0" max="5" step="1" value="0">
+  <label for="speed">Speed: <b id="speedName"></b></label><input id="speed" type="range" min="1" max="5" step="1" value="2"></div></div>
 <div id="controls">
   <button id="call">Call Lena</button>
   <button id="slower" class="rbtn" title="Lena says it again, more slowly">Slower</button>
@@ -256,19 +259,22 @@ const diffText = () => `DIFFICULTY ${diff} of 5: ${DIFF[diff].rule}`;
 const newCommon = n => { const all = new Set([...LIST_A, ...LIST_B].map(w => String(w).toLowerCase())); return LabWords.bank().filter(b => b.tag !== "g" && b.lv <= 2 && !all.has(b.w.toLowerCase())).slice(0, n); };
 const callBrief = () => { const w = LIST_A.length ? "WORDS THE LEARNER KNOWS\nLIST A (from Duolingo): " + LIST_A.join(", ") + "\nLIST B (learned elsewhere): " + (LIST_B.join(", ") || "none") : "";
   return BRIEF.rules.replace(/^- About 95%.*\n?/m, "") + "\n\n" + (w ? BRIEF.text.replace(/^WORDS THE LEARNER KNOWS:.*$/m, () => w) : BRIEF.text).replace(/\n?^GOOD NEXT NEW WORDS.*$/m, "") + "\nCOMMON NEW WORDS (only for difficulty 1 and up, or when the learner asks to learn new words): " + newCommon(40).map(b => (b.art ? b.art + " " : "") + b.w + " = " + b.en).join("; "); };
-function showDiff(d){ $("diffName").textContent = DIFF[d].name; $("diff").setAttribute("aria-valuetext", DIFF[d].name); }
-function setDiff(d, byHand){ diff = Math.max(0, Math.min(5, Math.round(+d) || 0)); $("diff").value = diff; showDiff(diff); setKnown(diff);
+const SPEED = { 1: "Very slow", 2: "Slow", 3: "A little slow", 4: "Normal", 5: "Like a native" };
+// The two bars and the header that hides them. The header says what is set.
+function showBars(d = diff, s = pace){ $("diffName").textContent = DIFF[d].name; $("diff").setAttribute("aria-valuetext", DIFF[d].name); $("speedName").textContent = SPEED[s]; $("speed").setAttribute("aria-valuetext", SPEED[s]); $("tuneName").textContent = DIFF[d].name + " · " + SPEED[s]; }
+function openTune(on){ $("tuneBox").hidden = !on; document.body.classList.toggle("tuning", on); $("tune").setAttribute("aria-expanded", on); $("tune").querySelector("i").textContent = on ? "▼" : "▲"; }
+function setDiff(d, byHand){ diff = Math.max(0, Math.min(5, Math.round(+d) || 0)); $("diff").value = diff; showBars(); setKnown(diff);
   if (!byHand) return;
-  delete saved.pace; saved.diff = diff; pace = startPace(); slowRun = 0; mix.since = 9; $("speed").value = pace; saveCfg(); renderStats();   // her speed follows the bar until it is changed by hand
+  saved.diff = diff; mix.since = 9; saveCfg(); renderStats();
   noteToLena("The learner changed the difficulty. This replaces every earlier rule about words, sentence length and level. " + diffText() + " Speak " + PACE_TEXT[pace] + "."); }
 // ---------- pace: Lena starts slowly, slows down when the learner struggles, and speeds up only when asked ----------
 const PACE_TEXT = { 1: "very, very slowly, almost word by word, with a clear pause after every phrase", 2: "slowly and very clearly, like to someone who has just started learning, with short pauses between phrases", 3: "a little slower than normal and clearly", 4: "at a natural everyday pace, clearly", 5: "at full natural speed, as Germans speak to each other" };
 const VOICE_SPEED = { 1: .76, 2: .86, 3: .94, 4: 1, 5: 1 };   // the phone also stretches her voice (the pitch stays the same)
-const startPace = () => +saved.pace || (diff > 2 ? diff : { preA1: 1, A1: 1 }[$("level").value] || 2);
+const startPace = () => +saved.pace || ({ preA1: 1, A1: 1 }[$("level").value] || 2);
 const CONFUSED = /\b(was\??$|wie bitte|nicht verstanden|verstehe (das )?nicht|noch ?mal|nochmal|repeat|again|don'?t (understand|know)|didn'?t (get|understand)|pardon|huh)\b|^(sorry|what)\W*$/i;
 const SLOWER = /\b(langsam(er)?|slow(er|ly)?|slow down|too fast|zu schnell)\b/i, FASTER = /\b(schneller|faster|speed up|zu langsam|too slow)\b/i;
 let pace = 2, slowRun = 0, lenaDoneAt = 0, talkAt = 0;
-function setPace(p, why, keep){ p = Math.max(1, Math.min(5, p)); if (keep) { saved.pace = p; $("speed").value = p; saveCfg(); } if (p === pace) return; pace = p; slowRun = 0; if (why) noteToLena(`${why} From now on speak ${PACE_TEXT[pace]}.`); log("pace →", pace); renderStats(); }
+function setPace(p, why, keep){ p = Math.max(1, Math.min(5, p)); if (keep) { saved.pace = p; saveCfg(); } $("speed").value = p; if (p === pace) return showBars(); pace = p; slowRun = 0; showBars(); if (why) noteToLena(`${why} From now on speak ${PACE_TEXT[pace]}.`); log("pace →", pace); renderStats(); }
 // Called after each of the learner's turns with what they said and how long they spoke.
 function judgePace(text, talkSec, waitSec){
   const words = (String(text).match(/[A-Za-zÄÖÜäöüß']+/g) || []).length;
@@ -298,9 +304,10 @@ $("moodTool").checked = saved.moodTool !== false;
 // A saved prompt is kept only if it was edited by hand; default prompts are rebuilt so level changes and updates apply.
 const isDefaultSys = s => !s || /^You are Lena, a German conversation partner in a video call/.test(s);
 $("sys").value = isDefaultSys(saved.sys) ? DEFAULT_SYS($("level").value) : saved.sys;
-$("level").onchange = () => { saved.levelManual = true; $("speed").value = startPace(); $("sys").value = DEFAULT_SYS($("level").value); };
-setDiff(saved.diff || 0); $("diff").oninput = () => showDiff(+$("diff").value); $("diff").onchange = () => setDiff($("diff").value, true);
-$("speed").value = startPace(); $("speed").onchange = () => setPace(+$("speed").value, "The learner changed your speed.", true);
+$("level").onchange = () => { saved.levelManual = true; setPace(startPace(), ""); $("sys").value = DEFAULT_SYS($("level").value); };
+setDiff(saved.diff || 0); $("diff").oninput = $("speed").oninput = () => showBars(+$("diff").value, +$("speed").value); $("diff").onchange = () => setDiff($("diff").value, true);
+pace = startPace(); $("speed").value = pace; showBars(); $("tune").onclick = () => { openHelp(false); openTune($("tuneBox").hidden); }; $("stage").addEventListener("click", () => openTune(false));
+$("speed").onchange = () => setPace(+$("speed").value, "The learner changed your speed.", true);
 $("turns").onchange = () => { saved.turnsManual = true; };
 function saveCfg(){ Object.assign(saved, { levelManual: !!saved.levelManual, key: $("key").value.trim(), model: $("model").value, voice: $("voice").value, level: $("level").value, turns: $("turns").value, moodTool: $("moodTool").checked, sys: $("sys").value === DEFAULT_SYS($("level").value) ? "" : $("sys").value }); localStorage.setItem("voicetest:cfg", JSON.stringify(saved)); }
 if (!(saved.key || lenaKey())) { $("setupBox").open = true; setTimeout(() => openPanel(true)); }
@@ -355,20 +362,25 @@ function makeStretch(){
     end(){ if (!tail && !buf.length) return buf; const a = Math.min(Math.round(pos), buf.length), rest = buf.slice(a), t = tail; if (t) for (let i = 0; i < Math.min(H, rest.length); i++) { const k = i / H; rest[i] = t[i] * (1 - k) + rest[i] * k; } this.clear(); return rest; },
   };
 }
-const stretch = makeStretch(); let outRate = 24000;
+// Google sends a whole reply much faster than it is spoken. It waits here and is prepared about half a second ahead, so a new speed is heard at once.
+const stretch = makeStretch(); let outRate = 24000, waiting = [];
+const quiet = () => !playing.length && !waiting.length;
+function pump(){ if (!ac) return; const ahead = document.hidden ? 3 : .5;
+  while (waiting.length && (playing.length ? playHead - ac.currentTime : 0) < ahead) { const x = waiting.shift(); playFloats(x ? stretch.push(x, VOICE_SPEED[pace] || 1) : stretch.end(), outRate); } }
+setInterval(pump, 100);
 function playPcm(b64, rate){
   const bytes = b64ToBytes(b64), n = bytes.length >> 1, dv = new DataView(bytes.buffer), x = new Float32Array(n);
   for (let i = 0; i < n; i++) x[i] = dv.getInt16(i * 2, true) / 32768;
-  S.outSec += n / rate; outRate = rate; playFloats(stretch.push(x, VOICE_SPEED[pace] || 1), rate);
+  S.outSec += n / rate; outRate = rate; for (let i = 0; i < n; i += 2400) waiting.push(x.slice(i, i + 2400)); pump();
 }
 function playFloats(x, rate){
   if (!x.length) return;
   const buf = ac.createBuffer(1, x.length, rate); buf.getChannelData(0).set(x);
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(outAnalyser);
   const at = Math.max(ac.currentTime + 0.03, playHead); src.start(at); playHead = at + buf.duration;
-  playing.push(src); src.onended = () => { playing = playing.filter(x => x !== src); if (!playing.length) lenaDoneAt = performance.now(); if (!playing.length && state === "speaking") setState("waiting"); };
+  playing.push(src); src.onended = () => { playing = playing.filter(x => x !== src); pump(); if (!quiet()) return; lenaDoneAt = performance.now(); if (state === "speaking") setState("waiting"); };
 }
-function stopPlayback(){ for (const s of playing) try { s.stop(); } catch {} playing = []; playHead = 0; stretch.clear(); }
+function stopPlayback(){ for (const s of playing) try { s.stop(); } catch {} playing = []; waiting = []; playHead = 0; stretch.clear(); }
 
 // ---------- audio in (mic → 16 kHz PCM16) ----------
 let mic = null, micNode = null, micSrc = null, micAnalyser = null, sending = false;
@@ -542,7 +554,7 @@ let starting = false;
 async function startCall(){ if (starting) return; starting = true; try { await openCallNow(); } finally { starting = false; } }
 async function openCallNow(){
   hideCard(); back = false; retries = 0; moveOn = false; paused = false; callFixes = []; said = []; youLine = lenaLine = ""; showCaps(); showGloss([]);
-  pace = startPace(); slowRun = 0; mix = { total: 0, fresh: new Map(), since: 9 }; quiz = []; stretch.clear();
+  setPace(startPace(), ""); slowRun = 0; mix = { total: 0, fresh: new Map(), since: 9 }; quiz = []; stretch.clear();
   saveCfg();
   const key = isClaudeKey(saved.key || "") ? "" : saved.key || lenaKey();
   if (!key) { openPanel(true); $("setupBox").open = true; $("key").focus(); return; }
@@ -647,9 +659,9 @@ function onServerContent(c){
     const doing = turn && turn.doing || "chat", taughtNow = turn && turn.taught || [];
     replying = false; if (state !== "listening") closeTurn();
     if (lenaLine) said.push("Lena: " + lenaLine.trim()); retries = 0;
-    playFloats(stretch.end(), outRate); checkReply(doing, taughtNow);
+    if (S.outSec) { waiting.push(null); pump(); } checkReply(doing, taughtNow);
     newTurnText = true;
-    if (!playing.length && state !== "listening") setState("waiting");
+    if (quiet() && state !== "listening") setState("waiting");
   }
 }
 // How many of Lena's words were on the learner's list. Taught words are meant to be new; one stray word is enough for a reminder.
@@ -714,7 +726,7 @@ const ASKS = {
   verbs: "(The learner tapped: practise verbs. Call get_words with area verbs, then start with the first verb.)",
   quiz: "(The learner tapped: quiz me. Call get_words with area any, then ask the first question about a word they know.)",
 };
-function openHelp(on){ $("helpBox").hidden = !on; $("help").setAttribute("aria-expanded", on); }
+function openHelp(on){ if (on) openTune(false); $("helpBox").hidden = !on; $("help").setAttribute("aria-expanded", on); }
 function slower(){ const lowest = pace === 1; setPace(pace - 1, sending || state === "thinking" ? "The learner asks you to speak more slowly." : "", true);
   ask(`(The learner asks you to speak more slowly. Say your last sentence again ${PACE_TEXT[pace]}${lowest ? ", in fewer and easier words" : ""}. From now on always speak like this.)`); }
 function typeLine(t){

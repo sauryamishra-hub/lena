@@ -1,6 +1,6 @@
 // Keeps the app shell available so it opens fast; conversations still need internet.
-const CACHE = "lena-v2.7.17";
-const SHELL = ["./", "index.html", "vocab.js", "dict.js", "stories.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CACHE = "lena-v2.8.0";
+const SHELL = ["./", "index.html", "vocab.js", "dict.js", "stories.js", "lena-home.jpg", "lena-blink.webp", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" }))))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k.startsWith("lena-v")).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {
