@@ -27,7 +27,9 @@
   #stage { position:fixed; inset:0; background:radial-gradient(circle at 50% 40%, #23242B, #0B0C0F 70%); overflow:hidden; }
   #top { position:absolute; z-index:3; left:0; right:0; top:0; display:flex; align-items:center; gap:8px; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; background:linear-gradient(rgba(0,0,0,.45), transparent); }
   #top .sp { flex:1; }
-  #lenaCv { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0; transition:opacity .6s; }
+  #lenaCv { position:absolute; top:0; left:50%; transform:translateX(-50%); width:100%; height:100%; display:block; opacity:0; transition:opacity .6s; }
+  #stage.wide #lenaCv { -webkit-mask-image:linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image:linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+  #back { position:absolute; inset:-40px; width:calc(100% + 80px); height:calc(100% + 80px); filter:blur(14px); display:none; } #stage.wide #back { display:block; }
   #stage.rig #lenaCv { opacity:1; } #stage.rig #orb { display:none; }
   #status, #timer { font-size:13px; color:#E8E4DA; background:rgba(0,0,0,.45); padding:3px 10px; border-radius:999px; }
   #timer { font-variant-numeric:tabular-nums; }
@@ -37,15 +39,23 @@
   #orb.thinking { animation:pulse 1.2s ease-in-out infinite; background:#5A3A1E; }
   @keyframes pulse { 50% { transform:scale(.9); opacity:.7; } }
   #mood { position:absolute; left:0; right:0; top:calc(42% + 66px); text-align:center; font-size:13px; color:var(--gold); }
-  #caps { position:absolute; z-index:2; left:0; right:0; bottom:calc(104px + env(safe-area-inset-bottom)); padding:46px 16px 12px; background:linear-gradient(transparent, rgba(0,0,0,.82) 45%); pointer-events:none; }
+  #caps { position:absolute; z-index:2; left:0; right:0; bottom:0; padding:56px max(16px, calc(50% - 340px)) calc(116px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.86)); pointer-events:none; }
   .cap.you { color:#C9C4B8 !important; }
   #caps:empty, #caps.none { display:none; }
   #typeRow { position:fixed; z-index:11; left:0; right:0; bottom:calc(104px + env(safe-area-inset-bottom)); display:none; gap:8px; padding:8px 12px; background:rgba(15,16,19,.96); }
   #typeRow.open { display:flex; } #typeRow input { flex:1; }
   .cap.gloss { font-size:14px; color:#E9C46A; } .cap.gloss:empty { display:none; } .cap { margin:4px 0; font-size:17px; } .cap.you { color:var(--dim); font-size:15px; } .cap .who { font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; color:var(--gold); }
-  #controls { position:fixed; z-index:10; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.75) 35%); }
+  #controls { position:fixed; z-index:10; left:0; right:0; bottom:0; display:flex; justify-content:center; align-items:center; gap:18px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
+  #controls .rbtn { width:58px; height:58px; padding:0; font-size:13px; font-weight:600; background:rgba(38,39,45,.88); }
+  #controls #call { background:#1F7A3A; font-size:19px; font-weight:700; padding:16px 34px; } #controls #call.end { background:var(--red); width:58px; height:58px; padding:0; font-size:13px; }
+  body:not(.incall) #mic, body:not(.incall) #say, body:not(.incall) #help { display:none; }
+  #card { position:absolute; z-index:4; left:50%; transform:translateX(-50%); bottom:calc(112px + env(safe-area-inset-bottom)); width:min(calc(100% - 32px), 440px); max-height:60%; overflow:auto; background:rgba(15,16,19,.93); border-radius:18px; padding:16px 18px; }
+  #card h2 { font-size:19px; margin:0 0 6px; } #card p { margin:6px 0; } #card s { color:#B5B1A6; } #card b { font-size:18px; } #card small { color:#B5B1A6; display:block; font-size:14px; } #card a { color:var(--gold); display:inline-block; padding:10px 0; }
+  [hidden] { display:none !important; }
   button { font:inherit; border:0; border-radius:999px; padding:12px 18px; background:#26272D; color:var(--fg); cursor:pointer; }
   button:disabled { opacity:.4; cursor:default; }
+  button:focus-visible, a:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  @media (prefers-reduced-motion:reduce) { #orb.thinking { animation:none; } #mic.on { transform:none; } }
   #mic { width:76px; height:76px; padding:0; font-size:13px; font-weight:700; background:#26272D; border:3px solid #3A3B42; }
   #mic.on { border-color:var(--gold); background:#3A2F12; transform:scale(calc(1 + var(--lvl, 0) * .25)); }
   #call { background:#1F7A3A; } #call.end { background:var(--red); }
@@ -61,10 +71,11 @@
 </head>
 <body>
   <div id="stage">
-    <div id="top"><a class="ibtn" href="../" onclick="return goBack()" aria-label="Back to Lena">‹</a><div id="status">Not connected</div><span class="sp"></span><div id="timer">0:00</div><button class="ibtn" id="gear" aria-label="Setup, stats and your words">⚙</button></div>
-    <canvas id="lenaCv"></canvas>
+    <div id="top"><a class="ibtn" href="../" onclick="return goBack()" aria-label="Back to Lena">‹</a><div id="status">Lena</div><span class="sp"></span><div id="timer">0:00</div><button class="ibtn" id="gear" aria-label="Setup, stats and your words">⚙</button></div>
+    <canvas id="back" width="64" height="36" aria-hidden="true"></canvas><canvas id="lenaCv"></canvas>
     <div id="orb"></div><div id="mood"></div>
     <div id="caps"><div class="cap you" id="capYou"></div><div class="cap" id="capLena"></div><div class="cap gloss" id="capGloss"></div></div>
+    <div id="card" role="status" hidden></div>
   </div>
 <div id="panel">
 <main>
@@ -92,7 +103,7 @@
       <div><label for="level">Learner level</label>
         <select id="level"><option value="preA1">Pre-A1 complete beginner</option><option value="A1">A1 beginner</option><option value="A2" selected>A2 elementary</option><option value="B1">B1 intermediate</option></select></div>
       <div><label for="turns">Turn-taking</label>
-        <select id="turns"><option value="tap">Tap to send (plan default)</option><option value="auto">Hands-free (Gemini detects pauses)</option></select></div>
+        <select id="turns"><option value="free">Just talk (Lena answers when you pause)</option><option value="tap">Tap to send</option><option value="auto">Gemini detects pauses</option></select></div>
     </div>
     <label class="chk"><input id="moodTool" type="checkbox" checked> Test the mood tool call (Lena reports her mood each turn)</label>
     <label for="sys">Lena's instructions</label>
@@ -118,10 +129,11 @@
 <div id="controls">
   <button id="call">Call Lena</button>
   <button id="mic" disabled>Talk</button>
-  <button id="say" disabled title="Send a typed line">Type</button>
+  <button id="help" class="rbtn" title="Lena says it more simply and suggests an answer">Help</button>
+  <button id="say" class="rbtn" disabled title="Send a typed line">Type</button>
 </div>
 
-<script src="https://unpkg.com/@rive-app/canvas@2"></script>
+<script src="https://unpkg.com/@rive-app/canvas@2.61.0/rive.js"></script>
 <script src="../vocab.js"></script>
 <script src="../dict.js"></script>
 <script src="lab-words.js"></script>
@@ -151,7 +163,9 @@ Talk like a friend about everyday life: the learner's day, family, food, hobbies
 ${LEVEL_RULES[level] || LEVEL_RULES.A2}
 If the learner speaks English or mixes English in, answer as above and casually give the German for what they said in English.
 If the learner makes a mistake, do not lecture: just use the correct form naturally in your reply.
-Ask one simple follow-up question each turn so the conversation keeps going. Learners pause to think; never rush them.
+Sound like a real person on a call, not a teacher: first react to what they actually said ("Ach echt?", "Oh nein!", "Das klingt gut!"), then add something. Vary your reactions, and don't praise every sentence.
+Usually end with one easy question, but not every time: sometimes share something small about yourself, make a little joke or a guess and let them react. Never ask two questions at once.
+Learners pause to think; never rush them.
 Start the call by greeting the learner briefly and warmly, like a friend picking up a video call, and ask one easy question about them.`;
 
 // ---------- settings ----------
@@ -201,6 +215,8 @@ function lenaKey(){ try { const v = JSON.parse(localStorage.getItem("lena:key") 
 const saved = JSON.parse(localStorage.getItem("voicetest:cfg") || "{}");
 $("key").value = saved.key || "";
 $("keyNote").textContent = !saved.key && lenaKey() ? "Found Lena's key on this phone; it will be used." : "";
+// "Tap to send" used to be saved for everyone; it is kept only if it was chosen by hand.
+if (!saved.turnsManual) delete saved.turns;
 for (const k of ["model", "voice", "level", "turns"]) if (saved[k]) $(k).value = saved[k];
 // Level follows the app's level unless it was changed here by hand.
 if (BRIEF && !saved.levelManual) $("level").value = BRIEF.words < 60 ? "preA1" : ({ "A1": "A1", "A1+": "A1", "A2": "A2", "B1": "B1" })[BRIEF.level] || "A1";
@@ -209,6 +225,7 @@ $("moodTool").checked = saved.moodTool !== false;
 const isDefaultSys = s => !s || /^You are Lena, a German conversation partner in a video call/.test(s);
 $("sys").value = isDefaultSys(saved.sys) ? DEFAULT_SYS($("level").value) : saved.sys;
 $("level").onchange = () => { saved.levelManual = true; $("sys").value = DEFAULT_SYS($("level").value); };
+$("turns").onchange = () => { saved.turnsManual = true; };
 function saveCfg(){ Object.assign(saved, { levelManual: !!saved.levelManual, key: $("key").value.trim(), model: $("model").value, voice: $("voice").value, level: $("level").value, turns: $("turns").value, moodTool: $("moodTool").checked, sys: $("sys").value === DEFAULT_SYS($("level").value) ? "" : $("sys").value }); localStorage.setItem("voicetest:cfg", JSON.stringify(saved)); }
 if (!(saved.key || lenaKey())) { $("setupBox").open = true; setTimeout(() => openPanel(true)); }
 const showCapsBox = () => $("caps").classList.toggle("none", !youLine && !lenaLine);
@@ -223,7 +240,7 @@ function renderStats(){
   const lat = S.turns.map(t => t.latency).filter(x => x != null);
   const cost = S.inSec / 60 * PRICE.inPerMin + S.outSec / 60 * PRICE.outPerMin;
   $("stats").textContent =
-    `Model ${$("model").value} · voice ${$("voice").value} · ${$("turns").value === "tap" ? "tap to send" : "hands-free"}\n` +
+    `Model ${$("model").value} · voice ${$("voice").value} · ${{ tap: "tap to send", free: "just talk", auto: "Gemini detects pauses" }[$("turns").value]}\n` +
     `Calls ${S.calls} · turns ${S.turns.length} · pace ${pace} of 4\n` +
     `Reply starts after you finish: median ${lat.length ? (median(lat) / 1000).toFixed(2) + " s" : "–"}, worst ${lat.length ? (Math.max(...lat) / 1000).toFixed(2) + " s" : "–"}\n` +
     `Audio: you ${S.inSec.toFixed(0)} s, Lena ${S.outSec.toFixed(0)} s → about $${cost.toFixed(3)} on the paid tier\n` +
@@ -270,12 +287,42 @@ async function startMic(){
   micNode = new AudioWorkletNode(ac, "down16k");
   micAnalyser = ac.createAnalyser(); micAnalyser.fftSize = 512;
   micSrc.connect(micAnalyser); micSrc.connect(micNode);
-  micNode.port.onmessage = e => {
-    if (!sending || !ws || ws.readyState !== 1) return;
-    const bytes = new Uint8Array(e.data); let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  micNode.port.onmessage = e => onChunk(e.data);
+}
+function sendAudio(data){
+    const bytes = new Uint8Array(data); let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     ws.send(JSON.stringify({ realtimeInput: { audio: { data: btoa(s), mimeType: "audio/pcm;rate=16000" } } }));
     S.inSec += bytes.length / 2 / 16000;
-  };
+}
+// "Just talk": the phone hears when the learner starts and when they have finished, so nobody taps between turns.
+// The mic only counts while Lena is quiet (she can't hear herself). Slower learners get a longer pause before she answers.
+const PAUSE_MS = { 1: 2200, 2: 1800, 3: 1400, 4: 1100 }, MAX_TURN_MS = 45000;
+let armed = false, paused = false, floor = .004, before = [], loudRun = 0, quietMs = 0, turnMs = 0, voiceMs = 0;
+function arm(on){ armed = on; before = []; loudRun = quietMs = turnMs = voiceMs = 0; }
+function onChunk(data){
+  if (!ws || ws.readyState !== 1) return;
+  if ($("turns").value !== "free") { if (sending) sendAudio(data); return; }
+  const x = new Int16Array(data), ms = x.length / 16; let e = 0; for (const v of x) e += v * v; const rms = Math.sqrt(e / (x.length || 1)) / 32768, loud = rms > Math.max(.012, floor * 3);
+  if (sending) {
+    sendAudio(data); turnMs += ms; if (loud) { quietMs = 0; voiceMs += ms; } else quietMs += ms;
+    if (quietMs >= PAUSE_MS[pace] || turnMs >= MAX_TURN_MS) endTurn();
+    return;
+  }
+  if (!armed || paused || replying || state !== "waiting" || performance.now() - lenaDoneAt < 300) return;
+  if (!loud) floor = floor * .9 + rms * .1; else if (loudRun > 20) floor = rms;
+  before.push(data); if (before.length > 6) before.shift();   // keeps the first syllable
+  loudRun = loud ? loudRun + 1 : 0;
+  if (loudRun >= 2) { const first = before; beginTurn(); first.forEach(sendAudio); }
+}
+function beginTurn(){
+  closeTurn(); stopPlayback(); youLine = ""; showCaps(); arm(false); paused = false;
+  turn = { youText: "" }; talkAt = performance.now(); turn.waitSec = lenaDoneAt ? (talkAt - lenaDoneAt) / 1000 : 0;
+  ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+  sending = true; setState("listening");
+}
+function endTurn(){
+  sending = false; ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+  if (!turn) turn = { youText: youLine }; turn.sentAt = performance.now(); turn.talkSec = Math.max(0, turn.sentAt - talkAt - quietMs) / 1000; replying = true; setState("thinking");
 }
 function stopMic(){ sending = false; try { micSrc && micSrc.disconnect(); micNode && micNode.disconnect(); } catch {} if (mic) mic.getTracks().forEach(t => t.stop()); mic = micNode = micSrc = micAnalyser = null; }
 function level(an){ if (!an) return 0; const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 64); }
@@ -291,11 +338,22 @@ const Lena = (() => {
     if (window.rive) {
       r = new rive.Rive({ src: "rig/lena-chatgpt.riv", canvas: $("lenaCv"), autoplay: true, stateMachines: "Lena", autoBind: true,
         layout: new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter }),
-        onLoad: () => { r.resizeDrawingSurfaceToCanvas(); vm = r.viewModelInstance; if (vm) { $("stage").classList.add("rig"); num("state", STATE[state] ?? 5); } log("Lena rig " + (vm ? "ready" : "loaded without a view model")); },
+        onLoad: () => { fitStage(); setTimeout(paintBack, 400); vm = r.viewModelInstance; if (vm) { $("stage").classList.add("rig"); num("state", STATE[state] ?? 5); } log("Lena rig " + (vm ? "ready" : "loaded without a view model")); },
         onLoadError: () => log("Lena rig did not load; showing the orb") });
-      addEventListener("resize", () => r && r.resizeDrawingSurfaceToCanvas());
+      addEventListener("resize", fitStage);
     }
   } catch (e) { log("Lena rig failed: " + e.message); }
+  // Lena always fills the screen. On a wide one, covering the width would cut off her mouth, so her picture (600 × 640) is
+  // sized by height, face and shoulders in view, and the forest runs on softly to both edges.
+  function fitStage(){ if (!r) return; const w = innerWidth, h = innerHeight, wide = w / h > 1.05, k = h / 520, cv = $("lenaCv");
+    $("stage").classList.toggle("wide", wide); cv.style.width = wide ? Math.ceil(600 * k) + "px" : ""; cv.style.height = wide ? Math.ceil(640 * k) + "px" : "";
+    r.resizeDrawingSurfaceToCanvas(); if (wide) setTimeout(paintBack, 300); }
+  // The forest at each side of her picture, stretched and mirrored outwards.
+  function paintBack(){ if (!$("stage").classList.contains("wide")) return; const c = $("lenaCv"), b = $("back"), w = b.width = Math.round(innerWidth / 4), h = b.height = Math.round(innerHeight / 4), x = b.getContext("2d");
+    const art = c.clientWidth / 4, gap = Math.max(0, (w - art) / 2) + art * .15, strip = c.width * .16, sh = c.height * innerHeight / c.clientHeight;
+    requestAnimationFrame(() => { try { x.save(); x.translate(gap, 0); x.scale(-1, 1); x.drawImage(c, 0, 0, strip, sh, 0, 0, gap, h); x.restore();
+      x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(c, c.width - strip, 0, strip, sh, 0, 0, gap, h); x.restore(); } catch {} }); }
+  setInterval(paintBack, 4000);
   // mouth shape from her voice: loudness opens the mouth, the balance of low and high sound picks the shape
   let fd = null, td = null;
   function shapeFrom(an){
@@ -330,8 +388,10 @@ let state = "idle";
 function setState(s){
   const prev = state; state = s; const orb = $("orb"); Lena.state(s, prev);
   orb.className = s === "listening" ? "listening" : s === "thinking" ? "thinking" : "";
-  $("status").textContent = { idle: "Not connected", ringing: "Calling…", waiting: "Lena is waiting", listening: "Listening — tap Talk again to send", thinking: "Lena is thinking…", speaking: "Lena is speaking" }[s] || s;
-  if ($("turns").value === "tap") { $("mic").classList.toggle("on", s === "listening"); $("mic").textContent = s === "listening" ? "Send" : "Talk"; }
+  $("status").textContent = { idle: "Lena", ringing: back ? "Reconnecting…" : "Calling…", waiting: $("turns").value === "free" ? (paused ? "Paused" : "Your turn, just talk") : "Your turn", listening: $("turns").value === "free" ? "Listening…" : "Listening. Tap Send when you are done", thinking: "Lena is thinking…", speaking: "Lena is speaking" }[s] || s;
+  if ($("turns").value !== "auto") { $("mic").classList.toggle("on", s === "listening"); $("mic").textContent = s === "listening" ? "Send" : $("turns").value === "free" && s === "waiting" && !paused ? "Pause" : "Talk"; }
+  if (s === "waiting" && moveOn && !replying && ws && ws.moveOn) return void setTimeout(ws.moveOn);   // between turns: the moment to change connection
+  if (s === "waiting") arm($("turns").value === "free" && !paused); else if (s !== "listening") arm(false);
 }
 let youLine = "", lenaLine = "";
 function showGloss(list){ $("capGloss").textContent = list.length ? "New: " + list.map(x => x.base + " = " + x.en).join(" · ") : ""; }
@@ -344,14 +404,17 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 let callStart = 0; setInterval(() => { if (!callStart) return; const s = Math.floor((Date.now() - callStart) / 1000); $("timer").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 500);
 
 // ---------- Live session ----------
+// Google closes every connection after about ten minutes. The call then carries on over a new one, without the learner doing anything.
+let back = false, retries = 0, moveOn = false, wake = null, callFixes = [], said = [];
 let ws = null, resumeHandle = null, newTurnText = true, lenaTurnHasMood = false;
 function setupMsg(){
-  const tap = $("turns").value === "tap";
+  const tap = $("turns").value !== "auto";
   const setup = {
     model: "models/" + $("model").value,
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } }, languageCode: "de-DE" } },
     systemInstruction: { parts: [{ text: (BRIEF ? "MOST IMPORTANT RULE: speak almost only with words from WORDS THE LEARNER KNOWS (listed below) plus the most basic words (ich, du, und, ist, ein…). A short simple sentence with known words is always better than a natural one with unknown words. If you really need another word, use at most one per turn and say its English right after it (e.g. \"eine Brücke, a bridge\").\n\n" : "") + $("sys").value
       + `\nPACE: speak ${PACE_TEXT[pace]}. During the call the app may send a note asking you to change pace or vocabulary; follow it silently.`
+      + lastTalkText()
       + (TOPIC ? `\nTOPIC: after greeting, bring up this topic naturally: ${TOPIC}.` : "")
       + (BRIEF ? "\n\n" + BRIEF.rules + "\n\n" + BRIEF.text + "\n\nREMEMBER: known words only; any other word gets its English right after it." : "") + ($("moodTool").checked ? "\nAt the start of every reply, call set_mood with how you feel about what the learner just said" + (BRIEF ? ", any real mistake in their last message (fix), the listed words they used wrongly (wrong), and the German words you are about to give them for English words they used (taught)" : "") + ". Never mention the tool." : "") }] },
     inputAudioTranscription: {}, outputAudioTranscription: {},
@@ -368,43 +431,90 @@ function setupMsg(){
   if ($("moodTool").checked) setup.tools = [{ functionDeclarations: [{ name: "set_mood", description: "Set Lena's facial expression for this reply" + (BRIEF ? " and report the learner's words" : "") + ".", parameters: { type: "OBJECT", properties: props, required: ["mood"] } }] }];
   return { setup };
 }
-async function startCall(){
+let starting = false;
+async function startCall(){ if (starting) return; starting = true; try { await openCallNow(); } finally { starting = false; } }
+async function openCallNow(){
+  hideCard(); back = false; retries = 0; moveOn = false; paused = false; callFixes = []; said = []; youLine = lenaLine = ""; showCaps(); showGloss([]);
   pace = { preA1: 1, A1: 1, A2: 2, B1: 3 }[$("level").value] || 2; fastRun = slowRun = 0;
   saveCfg();
   const key = isClaudeKey(saved.key || "") ? "" : saved.key || lenaKey();
-  if (!key) { openPanel(true); $("setupBox").open = true; $("key").focus(); return alert("Add a Gemini API key first."); }
-  ensureAudio(); await ac.resume();
-  try { await startMic(); } catch (e) { S.errors.push("mic: " + e.message); renderStats(); return alert("Microphone not available: " + e.message); }
-  S.calls++; setState("ringing"); $("call").textContent = "Hang up"; $("call").classList.add("end");
-  const tConnect = performance.now();
-  ws = new WebSocket(WS_URL + encodeURIComponent(key)); ws.binaryType = "arraybuffer";
+  if (!key) { openPanel(true); $("setupBox").open = true; $("key").focus(); return; }
+  ensureAudio(); await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 700))]);
+  if (ac.state === "suspended") return showCard("Lena is ready", "<p>Tap <b>Call Lena</b> to start.</p>");   // some browsers want a tap before sound
+  try { await startMic(); } catch (e) { S.errors.push("mic: " + e.message); renderStats(); return showCard("Lena can't hear you", "<p>Allow the microphone for this site in your browser's settings, then call again.</p>"); }
+  S.calls++; document.body.classList.add("incall"); $("call").textContent = "End"; $("call").classList.add("end");
+  try { wake = await navigator.wakeLock.request("screen"); } catch {}
+  connect(key);
+}
+function connect(key){
+  setState("ringing");
+  const tConnect = performance.now(), sock = ws = new WebSocket(WS_URL + encodeURIComponent(key)); ws.binaryType = "arraybuffer";
   ws.onopen = () => { log("socket open"); ws.send(JSON.stringify(setupMsg())); };
-  ws.onclose = e => { log("socket closed", e.code, e.reason || ""); if (e.code !== 1000) S.errors.push("closed " + e.code + (e.reason ? ": " + e.reason.slice(0, 120) : "")); endCall(true); };
+  const lost = e => { if (ws !== sock) return; log("socket closed", e.code, e.reason || ""); if (e.code !== 1000) S.errors.push("closed " + e.code + (e.reason ? ": " + e.reason.slice(0, 120) : ""));
+    const why = String(e.reason || ""), final = /quota|exhausted|billing|api key|permission|denied/i.test(why);
+    if (callStart && !final && retries < 3) { retries++; return again(key); }
+    const had = callStart; endCall(true); if (!had || final) showCard(...trouble(why)); else showCard("The connection dropped", "<p>Everything you said is saved. Call again to carry on.</p>"); };
+  sock.onclose = lost; sock.moveOn = () => again(key);
   ws.onerror = () => log("socket error");
   ws.onmessage = async ev => {
     const txt = typeof ev.data === "string" ? ev.data : new TextDecoder().decode(ev.data);
     let m; try { m = JSON.parse(txt); } catch { return log("non-JSON", txt.slice(0, 80)); }
     if (m.setupComplete) {
       log("setup complete in", Math.round(performance.now() - tConnect), "ms");
-      callStart = Date.now(); setState("thinking");
+      moveOn = false;
+      if (back) { // same call, new connection
+        const resumed = !!resumeHandle; back = false; replying = false; newTurnText = true; closeTurn(); setState("waiting");
+        if (!resumed) { replying = true; turn = { sentAt: performance.now() }; ws.send(JSON.stringify({ realtimeInput: { text: "(The line dropped for a moment. Don't greet again; carry on. The last lines were: " + said.slice(-6).join(" / ") + ")" } })); setState("thinking"); }
+        $("mic").disabled = false; $("say").disabled = false; if ($("turns").value === "auto") sending = true;
+        return;
+      }
+      callStart = Date.now(); replying = true; setState("thinking");
       // ask Lena to pick up and greet (counts as the first turn)
       turn = { sentAt: performance.now() };
       ws.send(JSON.stringify({ realtimeInput: { text: "(Der Anruf wird angenommen.)" } }));
       $("mic").disabled = false; $("say").disabled = false;
-      if ($("turns").value !== "tap") { sending = true; $("mic").textContent = "Mute"; $("mic").classList.add("on"); }
+      if ($("turns").value === "auto") { sending = true; $("mic").textContent = "Mute"; $("mic").classList.add("on"); }
       return;
     }
     if (m.serverContent) onServerContent(m.serverContent);
     if (m.toolCall) onToolCall(m.toolCall);
     if (m.usageMetadata) { S.usage = m.usageMetadata; }
     if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) resumeHandle = m.sessionResumptionUpdate.newHandle;
-    if (m.goAway) log("goAway, time left", m.goAway.timeLeft);
+    if (m.goAway) { log("goAway, time left", m.goAway.timeLeft); moveOn = true; if (state === "waiting") setState("waiting"); }
     renderStats();
   };
 }
+function again(key){ const old = ws; ws = null; sending = false; stopPlayback(); back = true; try { old.onclose = null; old.close(1000); } catch {}
+  if (retries > 1) resumeHandle = null;   // the ticket didn't work: start fresh and tell Lena where we were
+  setTimeout(() => { if (callStart) connect(key); }, retries > 1 ? 1500 : 0); }
+const esc2 = s => esc(String(s || ""));
+function trouble(why){
+  if (navigator.onLine === false) return ["No internet", "<p>Call again when you're back online.</p>"];
+  if (/quota|exhausted|billing/i.test(why)) return ["Lena can't take more calls right now", "<p>Your Gemini key has reached its limit. Try again later, or use the text chat.</p>"];
+  if (/api key|permission|denied/i.test(why)) return ["Google didn't accept the key", '<p>Check your Gemini key in Lena\'s Settings.</p><a href="../" onclick="return goBack()">Back to Lena</a>'];
+  return ["Lena didn't pick up", "<p>The connection didn't work. Try again in a moment.</p>"];
+}
+function showCard(title, html){ $("card").innerHTML = "<h2>" + esc2(title) + "</h2>" + html; $("card").hidden = false; $("caps").classList.add("none"); }
+function hideCard(){ $("card").hidden = true; }
+// After a call: up to three things to say better.
+function callCard(sec, turns){
+  const list = callFixes.slice(-3), min = Math.max(1, Math.round(sec / 60));
+  showCard("Bis bald!", `<p>${min} minute${min === 1 ? "" : "s"} in German, ${turns} answer${turns === 1 ? "" : "s"}.</p>` + (list.length ? "<p>Say " + (list.length === 1 ? "this" : "these") + " out loud once:</p>" + list.map(f => `<p>${f.you ? "<s>" + esc2(f.you) + "</s><br>" : ""}<b lang="de">${esc2(f.better)}</b>${f.why ? "<small>" + esc2(f.why) + "</small>" : ""}</p>`).join("") : "") + '<a href="../" onclick="return goBack()">Back to Lena</a>');
+}
+// The last lines of a call stay on this phone, so Lena can pick up where you left off next time.
+function lastTalkText(){ try { const t = JSON.parse(localStorage.getItem("lena:lastTalk") || "null"); return t && t.lines && t.lines.length ? "\nLAST TIME you two talked (" + new Date(t.at).toDateString() + "), it ended like this: " + t.lines.join(" / ") + "\nIf it fits, ask about something from it, like a friend who remembers. Don't repeat the same conversation." : ""; } catch { return ""; } }
+function saveLastTalk(){ if (said.filter(x => x.startsWith("Learner")).length < 2) return; try { localStorage.setItem("lena:lastTalk", JSON.stringify({ at: Date.now(), lines: said.slice(-14).map(x => x.slice(0, 160)) })); } catch {} }
+// Counts what the learner said in the turn that just ended (or was interrupted).
+let replying = false;
+function closeTurn(){
+  if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) { LabWords.count(turn.youText, "n"); queueCallWords({ text: turn.youText, wrong: turn.wrong || [], taught: turn.taught || [], fixes: turn.fix ? [{ you: turn.fix.you || turn.youText, better: turn.fix.better, why: turn.fix.why }] : [] }); callTurns++; } }
+  if (turn && turn.youText) said.push("Learner: " + turn.youText.trim()); if (turn && turn.fix) callFixes.push({ ...turn.fix, you: turn.fix.you || turn.youText });
+  if (turn && turn.youText) judgePace(turn.youText, turn.talkSec || 0, turn.waitSec || 0);
+  turn = null; lenaTurnHasMood = false;
+}
 function onServerContent(c){
   if (c.interrupted) { log("interrupted"); stopPlayback(); }
-  if (c.inputTranscription && c.inputTranscription.text && $("turns").value !== "tap") { // hands-free: time the reply from your last words
+  if (c.inputTranscription && c.inputTranscription.text && $("turns").value === "auto") { // hands-free: time the reply from your last words
     if (!turn || turn.firstAudioAt != null) { turn = { youText: "" }; youLine = ""; }
     turn.sentAt = performance.now();
   }
@@ -417,17 +527,18 @@ function onServerContent(c){
     if (p.inlineData && /audio/.test(p.inlineData.mimeType || "audio")) {
       const rate = +((p.inlineData.mimeType || "").match(/rate=(\d+)/) || [0, 24000])[1];
       if (turn && turn.firstAudioAt == null) { turn.firstAudioAt = performance.now(); turn.latency = turn.firstAudioAt - turn.sentAt; log("first audio after", Math.round(turn.latency), "ms"); }
-      if (state !== "listening") setState("speaking");
+      if (state === "listening") continue;   // the rest of an interrupted reply
+      setState("speaking");
       playPcm(p.inlineData.data, rate);
     }
   }
   if (c.turnComplete) {
     log("turn complete");
-    if (turn) { S.turns.push(turn); S.tool.asked++; if (lenaTurnHasMood) S.tool.got++; if (turn.youText) { LabWords.count(turn.youText, "n"); queueCallWords({ text: turn.youText, wrong: turn.wrong || [], taught: turn.taught || [], fixes: turn.fix ? [{ you: turn.fix.you || turn.youText, better: turn.fix.better, why: turn.fix.why }] : [] }); callTurns++; } }
-    if (turn && turn.youText) judgePace(turn.youText, turn.talkSec || 0, turn.waitSec || 0);
+    replying = false; if (state !== "listening") closeTurn();
+    if (lenaLine) said.push("Lena: " + lenaLine.trim()); retries = 0;
     const unk = unknownWords(lenaLine); showGloss(unk);
     if (unk.length >= 2) noteToLena(`In your last reply these words are not on the learner's list: ${unk.map(x => x.base).join(", ")}. Use known words; give the English right after any new word.`);
-    turn = null; newTurnText = true; lenaTurnHasMood = false;
+    newTurnText = true;
     if (!playing.length && state !== "listening") setState("waiting");
   }
 }
@@ -445,24 +556,19 @@ function onToolCall(tc){
 }
 function talk(){
   if (!ws || ws.readyState !== 1) return;
-  const tap = $("turns").value === "tap";
+  const tap = $("turns").value !== "auto";
+  if ($("turns").value === "free") { // tap = send now, interrupt Lena, or pause
+    if (state === "listening") return endTurn();
+    if (state === "waiting" && !paused) { paused = true; return setState("waiting"); }
+    if (state === "speaking" || state === "waiting") beginTurn();
+    return;
+  }
   if (!tap) { // hands-free: the mic streams all the time and Gemini finds the pauses; Talk only mutes/unmutes
     sending = !sending; $("mic").textContent = sending ? "Mute" : "Unmute"; $("mic").classList.toggle("on", sending);
     if (!sending) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
     return;
   }
-  if (state !== "listening") {
-    stopPlayback(); // barge-in: you start talking, Lena stops
-    youLine = ""; showCaps();
-    turn = { youText: "" }; talkAt = performance.now(); turn.waitSec = lenaDoneAt ? (talkAt - lenaDoneAt) / 1000 : 0;
-    if (tap) ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
-    sending = true; setState("listening");
-  } else {
-    sending = false;
-    if (tap) ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
-    else ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
-    turn.sentAt = performance.now(); turn.talkSec = (turn.sentAt - talkAt) / 1000; setState("thinking");
-  }
+  if (state === "listening") endTurn(); else if (state !== "ringing") beginTurn();   // talking over Lena stops her
 }
 function goBack(){ if (history.length > 1 && /\/lena\//.test(document.referrer)) { history.back(); return false; } return true; }
 function openPanel(on){ $("panel").classList.toggle("open", on); if (on) renderStats(); }
@@ -471,9 +577,14 @@ function toggleType(){ const r = $("typeRow"); r.classList.toggle("open"); if (r
 function sendTyped(){ const t = $("typeIn").value.trim(); $("typeIn").value = ""; if (t) typeLine(t); }
 $("typeSend").onclick = sendTyped; $("typeIn").onkeydown = e => { if (e.key === "Enter") sendTyped(); };
 function goFull(){ const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); }
+function askHelp(){
+  if (!ws || ws.readyState !== 1 || state === "ringing" || state === "thinking" || sending) return;
+  closeTurn(); stopPlayback(); arm(false); replying = true; turn = { sentAt: performance.now() };
+  ws.send(JSON.stringify({ realtimeInput: { text: "(The learner is stuck. Say your last sentence again more simply and slowly, give the English in a few words, then offer one short German answer they could say.)" } })); setState("thinking");
+}
 function typeLine(t){
-  if (!t || !ws) return;
-  stopPlayback(); youLine = t; showCaps(); turn = { sentAt: performance.now(), youText: t };
+  if (!t || !ws || ws.readyState !== 1 || sending) return;
+  closeTurn(); stopPlayback(); arm(false); replying = true; youLine = t; showCaps(); turn = { sentAt: performance.now(), youText: t };
   ws.send(JSON.stringify({ realtimeInput: { text: t } })); setState("thinking");
 }
 // Each call counts as practice in the app (a chat, today's streak, time with Lena).
@@ -481,13 +592,19 @@ let callTurns = 0;
 function recordCall(){ if (!callStart) return; const sec = Math.round((Date.now() - callStart) / 1000); if (sec >= 5 || callTurns) queueCallWords({ call: { sec, turns: callTurns } }); callStart = 0; callTurns = 0; }
 addEventListener("pagehide", recordCall);
 function endCall(fromClose){
+  closeTurn(); replying = false;
+  const sec = callStart ? (Date.now() - callStart) / 1000 : 0, turns = callTurns, had = callStart; arm(false); back = false; saveLastTalk();
   recordCall();
-  if (ws && !fromClose) { try { ws.close(1000); } catch {} }
-  ws = null; stopMic(); stopPlayback(); callStart = 0; resumeHandle = null;
+  const sock = ws; ws = null; if (sock && !fromClose) { try { sock.close(1000); } catch {} }
+  try { wake && wake.release(); } catch {} wake = null; document.body.classList.remove("incall"); stopMic(); stopPlayback(); callStart = 0; resumeHandle = null;
   $("mic").disabled = true; $("say").disabled = true; $("typeRow").classList.remove("open"); $("call").textContent = "Call Lena"; $("call").classList.remove("end");
-  setState("idle"); renderStats();
+  setState("idle"); renderStats(); if (had && !fromClose) callCard(sec, turns);
 }
-$("call").onclick = () => { if (ws) return endCall(false); goFull(); startCall(); };
+$("call").onclick = () => { if (document.body.classList.contains("incall")) return endCall(false); goFull(); startCall(); };
+$("help").onclick = askHelp;
+// Opened from Lena's home button: the call starts by itself. The first tap hides the browser's bars.
+if (new URLSearchParams(location.search).get("call") === "1") { const q = new URLSearchParams(location.search); q.delete("call"); try { history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "")); } catch {}
+  addEventListener("pointerup", goFull, { once: true }); if (saved.key || lenaKey()) startCall(); }
 $("mic").onclick = talk;
 $("say").onclick = toggleType;
 $("copy").onclick = async () => { renderStats(); const text = $("stats").textContent + "\n\n" + $("log").textContent.split("\n").slice(-40).join("\n"); try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; } catch { prompt("Copy this:", text); } };

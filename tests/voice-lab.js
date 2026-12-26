@@ -22,7 +22,7 @@ const URL_ = require('url').pathToFileURL(path.join(__dirname, '..', 'labs', 'vo
   });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('dialog: ' + d.message()); d.dismiss(); }); p.on('console', m => m.type() === 'error' && !/URL scheme "file" is not supported|Failed to fetch/.test(m.text()) && errs.push(m.text())); // the Rive file can't load from file://
   await p.goto(URL_);
-  const levelSel = await p.inputValue('#level'); await p.fill('#key', 'test-key'); await p.selectOption('#level', 'preA1'); await p.click('#closePanel'); await p.waitForTimeout(300); await p.click('#call'); await p.waitForTimeout(600);
+  const levelSel = await p.inputValue('#level'); await p.fill('#key', 'test-key'); await p.selectOption('#level', 'preA1'); await p.selectOption('#turns', 'tap'); await p.click('#closePanel'); await p.waitForTimeout(300); await p.click('#call'); await p.waitForTimeout(600);
   const setup = await p.evaluate(() => window.__sent[0].setup);
   const greet = await p.textContent('#capLena');
   await p.click('#mic'); await p.waitForTimeout(500);

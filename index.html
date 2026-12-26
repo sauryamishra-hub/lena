@@ -757,7 +757,7 @@ const SCENES = [
   {de:"Im Hotel", en:"At the hotel", brief:"You are at the hotel reception helping the learner."}
 ];
 
-const VERSION = "2.7.15";
+const VERSION = "2.7.16";
 /* ---------- light / dark theme ---------- */
 function applyTheme(t){
   const root = document.documentElement;
@@ -935,7 +935,7 @@ function switchPerson(from, to){
       if (mine) localStorage.setItem(k + "@" + from, mine);
       if (theirs) { localStorage.setItem(k, theirs); localStorage.removeItem(k + "@" + to); } else localStorage.removeItem(k);
     });
-    ["lena:syncBase", "lena:syncPend", "lena:brief", "lena:widgetWords", "lena:widgetCloudLast", "voicetest:cfg", "scenetest:cfg"].forEach(k => localStorage.removeItem(k));
+    ["lena:syncBase", "lena:syncPend", "lena:brief", "lena:lastTalk", "lena:widgetWords", "lena:widgetCloudLast", "voicetest:cfg", "scenetest:cfg"].forEach(k => localStorage.removeItem(k));
     Object.keys(localStorage).filter(k => k.startsWith("lena:news:")).forEach(k => localStorage.removeItem(k));
   } catch {}
 }
@@ -1052,7 +1052,7 @@ $("chatBtn1").onclick = openTalk;
 // The video call is Lena's main way to talk; the text chat stays for typing and voice notes.
 function openCall(topic){ if (!S.key) { renderSettings(); show("settings", "Settings"); return; }
   if (S.provider !== "gemini" || keyMismatch()) { renderSettings(); show("settings", "Settings"); toast("Video calls need Google Gemini and a Gemini key"); return; }
-  saveBrief(); location.href = "labs/voice-test.html" + (topic ? "?topic=" + encodeURIComponent(topic) : ""); }
+  saveBrief(); location.href = "labs/voice-test.html?call=1" + (topic ? "&topic=" + encodeURIComponent(topic) : ""); }
 $("barWords").onclick = () => { renderWords(); show("words", "Words"); };
 $("barSet").onclick = () => { renderSettings(); show("settings", "Settings"); };
 $("setupBtn").onclick = () => { renderSettings(); show("settings", "Settings"); };

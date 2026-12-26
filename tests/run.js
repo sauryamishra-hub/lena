@@ -956,10 +956,10 @@ const tests = {
     await p.waitForTimeout(300);
     await p.click('#chatBtn'); await p.waitForTimeout(200); await p.click('#backBtn'); await p.waitForTimeout(200);
     const [nav] = await Promise.all([p.waitForURL(/voice-test\.html/, { timeout: 4000 }).then(() => p.url()).catch(() => ''), p.click('#talkBtn')]);
-    check('T62a', 'Advanced home: the main button (Videoanruf) opens the video call', /labs\/voice-test\.html$/.test(nav), nav);
+    check('T62a', 'Advanced home: the main button (Videoanruf) opens the video call', /labs\/voice-test\.html\?call=1$/.test(nav), nav);
     await p.goBack(); await p.waitForTimeout(700);
     const [nav2] = await Promise.all([p.waitForURL(/voice-test\.html/, { timeout: 4000 }).then(() => p.url()).catch(() => ''), (async () => { await p.fill('#topicInput', 'Cricket'); await p.click('#topicBtn'); })()]);
-    check('T62g', 'Naming a topic starts the video call on that topic', /voice-test\.html\?topic=Cricket$/.test(nav2), nav2);
+    check('T62g', 'Naming a topic starts the video call on that topic', /voice-test\.html\?call=1&topic=Cricket$/.test(nav2), nav2);
     await p.goBack(); await p.waitForTimeout(700);
     const before = await p.evaluate(() => [JSON.parse(localStorage['lena:sessions']), JSON.parse(localStorage['lena:days'] || '[]').length, JSON.parse(localStorage['lena:time'] || '{"total":0}').total]);
     await p.evaluate(() => localStorage.setItem('lena:callWords', JSON.stringify([{ text: 'Ich trinke Tee', fixes: [{ you: 'Ich habe gegangen', better: 'Ich bin gegangen.', why: 'gehen takes sein' }] }, { call: { sec: 300, turns: 4 }, at: Date.now() }])));
@@ -970,7 +970,7 @@ const tests = {
     check('T62c', 'Mistakes Lena noticed in the call join your mistakes list', after[3] && after[3].better === 'Ich bin gegangen.');
     await p.evaluate(() => { localStorage.setItem('lena:adv', 'false'); }); await p.reload(); await p.waitForTimeout(700);
     const [nav3] = await Promise.all([p.waitForURL(/voice-test\.html/, { timeout: 4000 }).then(() => p.url()).catch(() => ''), p.click('#goBtn')]);
-    check('T62d', 'Simple home: the big button opens the video call; text chat is a link below', /voice-test\.html$/.test(nav3) && true, nav3);
+    check('T62d', 'Simple home: the big button opens the video call; text chat is a link below', /voice-test\.html\?call=1$/.test(nav3), nav3);
     await p.goBack(); await p.waitForTimeout(700);
     check('T62h', 'Title bar has My words and Settings icons on the home screen', await p.isVisible('#barWords') && await p.isVisible('#barSet') && await p.isVisible('#chatBtn1'));
     await p.click('#barWords'); await p.waitForTimeout(300);
@@ -1052,6 +1052,49 @@ const tests = {
       check(id, ok ? 'Call page: a Gemini key still starts a call' : `Call page: a Claude key (${st.provider} chosen) is never sent to Google`, ok ? urls.length === 1 && urls[0].includes('gem-key') : urls.length === 0, urls.length + ' connections');
       await ctx.close();
     }
+  },
+  async T66_call_feels_natural(b){
+    const open = async (query, st, o = {}) => {
+      const ctx = await b.newContext({ viewport: { width: o.w || 412, height: o.h || 915 }, permissions: ['microphone'] });
+      await ctx.addInitScript(({ st, o }) => { for (const [k, v] of Object.entries(st)) if (!localStorage.getItem('lena:' + k)) localStorage.setItem('lena:' + k, JSON.stringify(v)); window.__sent = []; window.__socks = [];
+        window.WebSocket = class { constructor(){ window.__socks.push(this); window.__ws = this; this.readyState = 1; setTimeout(() => this.onopen && this.onopen(), 5); } send(x){ const m = JSON.parse(x); window.__sent.push(m); if (m.setup && !o.refuse) setTimeout(() => this.onmessage({ data: '{"setupComplete":{}}' }), 5); } close(){ this.readyState = 3; } };
+        const node = () => ({ connect(){}, disconnect(){}, port: {} }); window.AudioContext = class { constructor(){ this.audioWorklet = { addModule: async () => {} }; this.currentTime = 0; } resume(){ return Promise.resolve(); } createAnalyser(){ return { ...node(), fftSize: 512, frequencyBinCount: 256, getByteTimeDomainData(){}, getFloatFrequencyData(){} }; } createMediaStreamSource(){ return node(); } }; window.AudioWorkletNode = function(){ return node(); };
+        navigator.mediaDevices.getUserMedia = async () => { if (o.nomic) throw new DOMException('no', 'NotAllowedError'); return { getTracks(){ return []; } }; };
+        window.__msg = m => window.__ws.onmessage({ data: JSON.stringify(m) });
+        window.__lena = t => { __msg({ serverContent: { outputTranscription: { text: t }, turnComplete: true } }); };
+        window.__mic = (loud, ms) => { for (let i = 0; i < ms / 100; i++) onChunk(Int16Array.from({ length: 1600 }, (_, k) => (loud ? 6000 : 30) * (k % 2 ? 1 : -1)).buffer); }; }, { st, o });
+      const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('dialog ' + d.message()); d.dismiss(); });
+      await p.goto(require('url').pathToFileURL(require('path').join(__dirname, '..', 'labs', 'voice-test.html')).href + query); await p.waitForTimeout(450); return { p, ctx, errs };
+    };
+    const ST = { key: 'gem-key', provider: 'gemini' }, kinds = p => p.evaluate(() => window.__sent.map(m => Object.keys(m.realtimeInput || m)[0]));
+    let r = await open('?call=1&topic=Cricket', ST); let p = r.p;
+    check('T66a', 'Opened from the home button, the call starts by itself (a reload does not call again)', (await kinds(p)).join() === 'setup,text' && !/call=1/.test(p.url()) && /Cricket/.test(JSON.stringify(await p.evaluate(() => window.__sent[0]))));
+    const box = await p.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), c = document.getElementById('lenaCv').getBoundingClientRect(); return [s.width, s.height, c.width, c.height]; });
+    check('T66b', 'Lena fills the whole screen', box.join() === '412,915,412,915', box.join());
+    await p.evaluate(() => __lena('Hallo! Wie geht es dir?')); await p.waitForTimeout(400);
+    await p.evaluate(() => { __mic(false, 1000); }); const quiet = await kinds(p);
+    await p.evaluate(() => { __mic(true, 900); __mic(false, 900); __mic(true, 500); }); const talking = await kinds(p), st1 = await p.textContent('#status');
+    check('T66c', 'You just talk: silence sends nothing, and a short pause to think does not cut you off', !quiet.includes('activityStart') && talking.includes('activityStart') && !talking.includes('activityEnd') && /Listening/.test(st1), st1);
+    await p.evaluate(() => { __mic(false, 2600); }); const done = await kinds(p);
+    check('T66d', 'When you have finished, Lena answers without a tap', done.filter(x => x === 'activityEnd').length === 1 && /thinking/.test(await p.textContent('#status')));
+    await p.evaluate(() => { __msg({ serverContent: { inputTranscription: { text: 'Ich habe müde.' } } }); __msg({ toolCall: { functionCalls: [{ id: '1', name: 'set_mood', args: { mood: 'amused', fix: { you: 'Ich habe müde.', better: 'Ich bin müde.', why: 'use sein' } } }] } }); __lena('Ach, du bist müde?'); }); await p.waitForTimeout(400);
+    // Google ends the connection after about ten minutes
+    await p.evaluate(() => { __msg({ sessionResumptionUpdate: { resumable: true, newHandle: 'H1' } }); __msg({ goAway: { timeLeft: '10s' } }); }); await p.waitForTimeout(200);
+    const re = await p.evaluate(() => ({ socks: window.__socks.length, handle: window.__sent.filter(m => m.setup).at(-1).setup.sessionResumption.handle, greeted: window.__sent.filter(m => m.realtimeInput && m.realtimeInput.text).length, status: document.getElementById('status').textContent }));
+    check('T66e', 'Google changes the line after ten minutes: the same call carries on by itself', re.socks === 2 && re.handle === 'H1' && re.greeted === 1 && /Your turn/.test(re.status), JSON.stringify(re));
+    await p.evaluate(() => window.__ws.onclose({ code: 1006, reason: '' })); await p.waitForTimeout(200);
+    check('T66f', 'A dropped line reconnects too', (await p.evaluate(() => window.__socks.length)) === 3 && /Your turn/.test(await p.textContent('#status')));
+    await p.click('#help'); check('T66g', 'Help asks Lena to say it more simply', /learner is stuck/.test(JSON.stringify(await p.evaluate(() => window.__sent.at(-1)))));
+    await p.evaluate(() => __lena('Müde = tired.')); await p.waitForTimeout(400); await p.evaluate(() => { __mic(true, 600); __mic(false, 2600); __msg({ serverContent: { inputTranscription: { text: 'Ja, ich bin müde.' } } }); });
+    await p.click('#call'); await p.waitForTimeout(150); const card = await p.innerText('#card'), q = await p.evaluate(() => JSON.parse(localStorage['lena:callWords']));
+    check('T66h', 'After the call you see what to say better, and every answer counts, even the one before hanging up', /Ich bin müde\./.test(card) && /2 answers/.test(card) && q.filter(x => x.text).length === 2 && q.at(-1).call.turns === 2, card);
+    await p.click('#call'); await p.waitForTimeout(200);
+    check('T66i', 'Next time Lena knows how the last call ended', /LAST TIME you two talked[^\n]*Ich habe müde/.test(await p.evaluate(() => window.__sent.filter(m => m.setup).at(-1).setup.systemInstruction.parts[0].text)));
+    check('T66j', 'No JS errors or browser pop-ups', !r.errs.length, r.errs.join(' | ')); await r.ctx.close();
+    r = await open('?call=1', ST, { nomic: true }); check('T66k', 'Microphone blocked: plain words on the screen', /can't hear you/.test(await r.p.innerText('#card')) && !r.errs.length); await r.ctx.close();
+    r = await open('?call=1', ST, { refuse: true }); await r.p.evaluate(() => window.__ws.onclose({ code: 1011, reason: 'You exceeded your current quota' })); await r.p.waitForTimeout(100);
+    check('T66l', 'Limit reached: plain words, and no endless reconnecting', /reached its limit/.test(await r.p.innerText('#card')) && (await r.p.evaluate(() => window.__socks.length)) === 1); await r.ctx.close();
+    r = await open('', ST, { w: 1366, h: 700 }); const wide = await r.p.evaluate(() => document.getElementById('stage').getBoundingClientRect().width); check('T66m', 'On a computer the call fills the window too', wide === 1366); await r.ctx.close();
   },
   async T18_visual_all(b){
     for (const scheme of ['light', 'dark']) for (const w of [360, 412]) {
